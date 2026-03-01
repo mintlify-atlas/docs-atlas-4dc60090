@@ -1,0 +1,149 @@
+{
+  "projectType": "saas",
+  "projectName": "Pulse",
+  "projectDescription": "A gamified sales activity tracking platform for the You've Been Heard sales team with real-time leaderboards, streaks, and team collaboration features.",
+  "theme": "aspen",
+  "primaryColor": "#E87B07",
+  "lightColor": "#D5B800",
+  "darkColor": "#E63E17",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "installation"
+            ]
+          },
+          {
+            "group": "Core Features",
+            "pages": [
+              "features/activity-tracking",
+              "features/gamification",
+              "features/leaderboards",
+              "features/team-collaboration"
+            ]
+          },
+          {
+            "group": "User Guide",
+            "pages": [
+              "guide/dashboard",
+              "guide/logging-activities",
+              "guide/viewing-progress",
+              "guide/team-view"
+            ]
+          },
+          {
+            "group": "Admin Guide",
+            "pages": [
+              "admin/overview",
+              "admin/user-management",
+              "admin/activity-configuration",
+              "admin/audit-logs"
+            ]
+          },
+          {
+            "group": "Deployment",
+            "pages": [
+              "deployment/overview",
+              "deployment/environment-setup",
+              "deployment/cloudflare-workers",
+              "deployment/cloudflare-pages",
+              "deployment/database-migrations"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Overview",
+            "pages": [
+              "api/overview",
+              "api/authentication",
+              "api/rate-limiting",
+              "api/error-handling"
+            ]
+          },
+          {
+            "group": "Endpoints",
+            "pages": [
+              "api/auth",
+              "api/activities",
+              "api/leaderboard",
+              "api/team",
+              "api/admin",
+              "api/guests",
+              "api/leads",
+              "api/tasks"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Development",
+        "groups": [
+          {
+            "group": "Architecture",
+            "pages": [
+              "development/architecture",
+              "development/database-schema",
+              "development/tech-stack",
+              "development/project-structure"
+            ]
+          },
+          {
+            "group": "Development Guide",
+            "pages": [
+              "development/local-setup",
+              "development/code-conventions",
+              "development/state-management",
+              "development/testing"
+            ]
+          },
+          {
+            "group": "Contributing",
+            "pages": [
+              "development/contributing",
+              "development/troubleshooting"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Activity tracking with customizable point system",
+    "Real-time leaderboards (daily, weekly, monthly)",
+    "Streak tracking and gamification",
+    "Team collaboration and live activity feed",
+    "Admin panel for user and config management",
+    "Guest and lead management",
+    "Kanban task boards",
+    "Analytics and reporting",
+    "Mobile-first PWA design"
+  ],
+  "publicApiSurface": [
+    "POST /api/auth/login",
+    "POST /api/auth/logout",
+    "GET /api/auth/me",
+    "GET /api/activities/types",
+    "POST /api/activities/log",
+    "GET /api/activities/history",
+    "GET /api/leaderboard",
+    "GET /api/team/members",
+    "GET /api/admin/users",
+    "POST /api/admin/users",
+    "GET /api/guests",
+    "POST /api/guests",
+    "GET /api/leads",
+    "POST /api/leads",
+    "GET /api/tasks",
+    "POST /api/tasks"
+  ]
+}
