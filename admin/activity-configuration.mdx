@@ -1,0 +1,389 @@
+---
+title: Activity configuration
+description: Configure activity types, point values, targets, and bonus multipliers
+---
+
+Activity configuration controls the point system that drives Pulse's gamification. You can adjust point values, set targets, and configure bonus multipliers.
+
+## Activity types
+
+Pulse includes 10+ activity types across five categories:
+
+| Category | Activities |
+|----------|------------|
+| **LinkedIn** | Connections Sent, Accepted, Replies |
+| **Email** | Emails Sent, Email Replies |
+| **Podcast** | Invites Sent, Bookings |
+| **Consulting** | Follow-Ups, Calls Booked |
+| **Deals** | Deals Created, Opportunities |
+
+## Configuring activity types
+
+<Steps>
+  <Step title="Navigate to configuration">
+    Go to **Admin Panel** → **Configuration** or visit `/admin/config`
+  </Step>
+  
+  <Step title="Find the activity type">
+    All activity types are listed in the **Activity Types** table
+  </Step>
+  
+  <Step title="Click Edit">
+    Click the **Edit** button in the activity's row
+  </Step>
+  
+  <Step title="Update values">
+    Modify any of the following:
+    - Points per unit
+    - Daily target
+    - Weekly target
+    - Monthly target
+    - Status (active/inactive)
+  </Step>
+  
+  <Step title="Save changes">
+    Click the checkmark to save - changes take effect immediately
+  </Step>
+</Steps>
+
+### API: Get activity configuration
+
+```http
+GET /api/admin/config/activities
+```
+
+**Response:**
+
+```json
+{
+  "success": true,
+  "data": {
+    "activities": [
+      {
+        "id": "linkedin_reply",
+        "name": "LinkedIn Replies",
+        "short_name": "LI Reply",
+        "category": "linkedin",
+        "points_per_unit": 5,
+        "daily_target": 3,
+        "weekly_target": 15,
+        "monthly_target": 60,
+        "icon": "MessageCircle",
+        "color": "blue",
+        "sort_order": 3,
+        "is_active": true
+      }
+    ]
+  }
+}
+```
+
+### API: Update activity configuration
+
+```http
+PATCH /api/admin/config/activities/:activityId
+Content-Type: application/json
+
+{
+  "points_per_unit": 10,
+  "daily_target": 5,
+  "weekly_target": 25,
+  "monthly_target": 100,
+  "is_active": true
+}
+```
+
+<ParamField body="points_per_unit" type="number">
+  Base points awarded per unit of this activity (e.g., 5 points per LinkedIn reply)
+</ParamField>
+
+<ParamField body="daily_target" type="number">
+  Recommended daily target for this activity type
+</ParamField>
+
+<ParamField body="weekly_target" type="number">
+  Recommended weekly target for this activity type
+</ParamField>
+
+<ParamField body="monthly_target" type="number">
+  Recommended monthly target for this activity type
+</ParamField>
+
+<ParamField body="is_active" type="boolean">
+  Enable or disable this activity type. Inactive types don't appear in quick-log or dashboards.
+</ParamField>
+
+<Warning>
+Changing point values affects **future** activities only. Existing logged activities retain their original point values to preserve historical accuracy.
+</Warning>
+
+## Activity type schema
+
+```sql
+CREATE TABLE activity_types (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,              -- "LinkedIn Replies"
+    short_name TEXT NOT NULL,        -- "LI Reply"
+    category TEXT NOT NULL CHECK(category IN (
+        'linkedin', 'email', 'podcast', 'consulting', 'deals'
+    )),
+    points_per_unit INTEGER NOT NULL,
+    daily_target INTEGER DEFAULT 0,
+    weekly_target INTEGER DEFAULT 0,
+    monthly_target INTEGER DEFAULT 0,
+    icon TEXT NOT NULL,              -- Lucide icon name
+    color TEXT NOT NULL,             -- Tailwind color key
+    sort_order INTEGER NOT NULL,
+    is_active BOOLEAN DEFAULT TRUE,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_by TEXT REFERENCES users(id)
+);
+```
+
+## Bonus multipliers
+
+Bonus multipliers add extra points based on user behavior:
+
+### Streak bonus
+
+Rewards consistent daily activity:
+
+- **Type:** Percentage multiplier
+- **Default:** +10% per consecutive day
+- **Max:** 50% (5-day streak)
+- **Calculation:** `base_points × (1 + (streak_days × 0.10))`
+
+Example: 100 base points with a 3-day streak = 100 × 1.30 = 130 points
+
+### First logger bonus
+
+Rewards the first rep to log activity each day:
+
+- **Type:** Flat bonus
+- **Default:** +5 points
+- **Applied once per day per user**
+
+### Target hit bonuses
+
+Awarded when users hit all targets for a period:
+
+- **Weekly target:** +50 points (default)
+- **Monthly target:** +500 points (default)
+
+<Info>
+Target bonuses require hitting **all** activity targets for the period, not just overall point goals.
+</Info>
+
+## Configuring bonus multipliers
+
+<Steps>
+  <Step title="Navigate to configuration">
+    Scroll to the **Bonus Multipliers** section on `/admin/config`
+  </Step>
+  
+  <Step title="Click Edit on a bonus">
+    Each bonus multiplier has its own row
+  </Step>
+  
+  <Step title="Update values">
+    Modify:
+    - **Value:** Percentage (for streak) or flat points
+    - **Max:** Maximum bonus value (for percentage types)
+    - **Status:** Enable or disable
+  </Step>
+  
+  <Step title="Save changes">
+    Changes apply to all future activity logging
+  </Step>
+</Steps>
+
+### API: Get bonus configuration
+
+```http
+GET /api/admin/config/bonuses
+```
+
+**Response:**
+
+```json
+{
+  "success": true,
+  "data": {
+    "bonuses": [
+      {
+        "id": "streak_bonus",
+        "name": "Daily Streak",
+        "description": "+10% per consecutive day",
+        "multiplier_type": "streak",
+        "bonus_value": 10,
+        "is_percentage": true,
+        "threshold": 1,
+        "max_value": 50,
+        "is_active": true
+      },
+      {
+        "id": "first_of_day",
+        "name": "First Logger",
+        "description": "First rep to log activity each day",
+        "multiplier_type": "first_of_day",
+        "bonus_value": 5,
+        "is_percentage": false,
+        "threshold": null,
+        "max_value": null,
+        "is_active": true
+      }
+    ]
+  }
+}
+```
+
+### API: Update bonus configuration
+
+```http
+PATCH /api/admin/config/bonuses/:bonusId
+Content-Type: application/json
+
+{
+  "bonus_value": 15,
+  "max_value": 60,
+  "is_active": true
+}
+```
+
+<ParamField body="bonus_value" type="number">
+  For percentage bonuses: percentage per threshold unit (e.g., 10 = 10%)
+  
+  For flat bonuses: fixed point value (e.g., 5 = +5 points)
+</ParamField>
+
+<ParamField body="max_value" type="number">
+  Maximum bonus cap (for percentage multipliers only). Set to `null` for unlimited.
+</ParamField>
+
+<ParamField body="threshold" type="number">
+  Minimum value to trigger bonus (used for streak bonuses)
+</ParamField>
+
+<ParamField body="is_active" type="boolean">
+  Enable or disable this bonus multiplier
+</ParamField>
+
+## Bonus multiplier schema
+
+```sql
+CREATE TABLE bonus_multipliers (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    description TEXT,
+    multiplier_type TEXT NOT NULL CHECK(multiplier_type IN (
+        'streak',
+        'daily_target',
+        'weekly_target',
+        'monthly_target',
+        'first_of_day'
+    )),
+    bonus_value REAL NOT NULL,       -- 10 (for 10%) or 5 (for +5)
+    is_percentage BOOLEAN DEFAULT FALSE,
+    threshold INTEGER,               -- Minimum to trigger
+    max_value REAL,                  -- Cap for percentages
+    is_active BOOLEAN DEFAULT TRUE,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_by TEXT REFERENCES users(id)
+);
+```
+
+## Point calculation example
+
+Here's how points are calculated when a user logs an activity:
+
+```typescript
+// Base points from activity type
+const basePoints = activityType.points_per_unit * quantity;
+
+// Apply streak bonus (if active)
+let totalPoints = basePoints;
+if (user.current_streak > 0) {
+  const streakBonus = bonusMultipliers.find(b => b.type === 'streak');
+  const streakPercent = Math.min(
+    user.current_streak * streakBonus.bonus_value,
+    streakBonus.max_value
+  );
+  totalPoints = basePoints * (1 + streakPercent / 100);
+}
+
+// Apply first logger bonus (if applicable)
+if (isFirstLoggerToday && firstLoggerBonus.is_active) {
+  totalPoints += firstLoggerBonus.bonus_value;
+}
+
+return totalPoints;
+```
+
+**Example calculation:**
+
+- Activity: LinkedIn Reply (5 points per unit)
+- Quantity: 3 replies
+- User streak: 4 days
+- First logger: No
+
+```
+Base: 5 × 3 = 15 points
+Streak: 15 × (1 + 0.40) = 21 points
+Total: 21 points
+```
+
+## Default activity configurations
+
+Pulse ships with these default point values:
+
+| Activity | Points/Unit | Daily Target |
+|----------|-------------|-------------|
+| LinkedIn Sent | 1 | 20 |
+| LinkedIn Accepted | 3 | 7 |
+| LinkedIn Reply | 5 | 3 |
+| Email Sent | 1 | 12 |
+| Email Reply | 5 | 1 |
+| Podcast Invite | 2 | 6 |
+| Podcast Booked | 25 | 1 |
+| Consulting Follow-Up | 2 | 2 |
+| Consulting Booked | 30 | 0 |
+| Deal Created | 100 | 0 |
+
+<Info>
+These values are tuned for YBH's sales process. Adjust them based on your team's workflows and what behaviors you want to incentivize.
+</Info>
+
+## Audit logging
+
+All configuration changes are logged in the audit trail:
+
+**Logged data:**
+- Admin who made the change
+- Timestamp
+- Previous values (`old_value`)
+- New values (`new_value`)
+- Entity type (`activity_type` or `bonus_multiplier`)
+- Entity ID
+
+Example audit entry:
+
+```json
+{
+  "id": "audit_xyz789",
+  "admin_id": "usr_admin1",
+  "admin_name": "Sarah Chen",
+  "action": "UPDATE_CONFIG",
+  "entity_type": "activity_type",
+  "entity_id": "linkedin_reply",
+  "oldValue": {
+    "points_per_unit": 5,
+    "daily_target": 3
+  },
+  "newValue": {
+    "points_per_unit": 10,
+    "daily_target": 5
+  },
+  "created_at": "2024-03-01T14:30:00Z"
+}
+```

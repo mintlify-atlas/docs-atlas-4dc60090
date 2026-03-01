@@ -1,0 +1,370 @@
+---
+title: Architecture
+description: System architecture and data flow of the Pulse platform
+---
+
+Pulse is built on Cloudflare's edge infrastructure, providing a globally distributed, low-latency sales activity tracking platform.
+
+## System overview
+
+The platform follows a three-tier architecture deployed entirely on Cloudflare's edge network:
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│                      CLOUDFLARE PAGES                           │
+│                   (React SPA Frontend)                          │
+│                  https://pulse.youvebeenheard.com               │
+└─────────────────────────────────────────────────────────────────┘
+                                │
+                                ▼
+┌─────────────────────────────────────────────────────────────────┐
+│                    CLOUDFLARE WORKERS                           │
+│                       (API Layer)                               │
+│                                                                 │
+│  /api/auth/*        → Authentication (login, logout, refresh)  │
+│  /api/activities/*  → Activity logging and history             │
+│  /api/leaderboard/* → Rankings (daily, weekly, monthly)        │
+│  /api/team/*        → Team dashboard data                      │
+│  /api/admin/*       → Admin-only operations                    │
+└─────────────────────────────────────────────────────────────────┘
+                                │
+                                ▼
+┌─────────────────────────────────────────────────────────────────┐
+│                      CLOUDFLARE D1                              │
+│                  (SQLite at the Edge)                           │
+│                                                                 │
+│  Database: pulse_db                                             │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+## Frontend layer
+
+The frontend is a React single-page application (SPA) built with Vite and deployed to Cloudflare Pages.
+
+### Key characteristics
+
+- **Framework**: React 18 with TypeScript
+- **Build tool**: Vite for fast development and optimized production builds
+- **Routing**: React Router v6 for client-side navigation
+- **State management**: TanStack Query for server state, Zustand for UI state
+- **Styling**: TailwindCSS with custom YBH brand tokens
+- **Deployment**: Static assets served from Cloudflare's global CDN
+
+### Data fetching pattern
+
+The frontend uses TanStack Query (React Query) for all server state management:
+
+```typescript
+// Server state is managed by React Query
+import { useQuery } from '@tanstack/react-query';
+
+const { data, isLoading } = useQuery({
+  queryKey: ['activities', 'today'],
+  queryFn: () => api.activities.getToday(),
+  refetchInterval: 30000, // Real-time updates
+});
+```
+
+This provides automatic caching, background refetching, and optimistic updates without duplicating state in Zustand.
+
+### Real-time updates
+
+The team dashboard and leaderboards use polling with React Query's `refetchInterval` to provide near real-time updates. The typical refresh interval is 30 seconds for activity feeds and 60 seconds for leaderboards.
+
+## API layer
+
+The API runs on Cloudflare Workers, providing a serverless compute layer at the edge.
+
+### Routing structure
+
+The Worker uses a custom router defined in `workers/api/index.ts`:
+
+```typescript
+const router = {
+  '/api/auth/login': authRoutes.login,
+  '/api/auth/logout': authRoutes.logout,
+  '/api/auth/refresh': authRoutes.refresh,
+  '/api/activities': activityRoutes.handler,
+  '/api/leaderboard/:period': leaderboardRoutes.handler,
+  // ... more routes
+};
+```
+
+Each route handler receives the request, bindings (including the D1 database), and user context.
+
+### Authentication flow
+
+```
+1. User submits credentials → POST /api/auth/login
+2. Worker verifies password hash
+3. Worker generates JWT access token (15 min) + refresh token (7 days)
+4. Tokens stored in HttpOnly, Secure, SameSite=None cookies
+5. Frontend includes cookies in all requests
+6. On 401, frontend calls /api/auth/refresh
+7. New access token issued if refresh token valid
+```
+
+### Middleware stack
+
+Every API request passes through:
+
+1. **CORS middleware**: Handles preflight requests and sets appropriate headers
+2. **Auth middleware**: Validates JWT from cookie, extracts user context
+3. **Rate limiting**: IP-based throttling (100 req/min default, tighter for auth)
+4. **Role-based access control**: Admin routes check `user.role === 'admin'`
+
+### Error handling
+
+All API responses follow a consistent format:
+
+```typescript
+// Success
+{
+  "success": true,
+  "data": { /* response payload */ }
+}
+
+// Error
+{
+  "success": false,
+  "error": {
+    "code": "INVALID_CREDENTIALS",
+    "message": "Email or password is incorrect"
+  }
+}
+```
+
+HTTP status codes:
+- `200` - Success
+- `400` - Bad request (validation errors)
+- `401` - Unauthorized (missing/invalid token)
+- `403` - Forbidden (insufficient permissions)
+- `404` - Not found
+- `429` - Rate limit exceeded
+- `500` - Internal server error
+
+## Database layer
+
+Cloudflare D1 provides a globally distributed SQLite database with automatic replication.
+
+### D1 characteristics
+
+- **Engine**: SQLite 3.x
+- **Location**: Primary region with automatic replication
+- **Consistency**: Strong consistency within a region, eventual consistency globally
+- **Connection**: Accessed via binding in Workers, no connection pooling needed
+- **Migrations**: Applied manually via `wrangler d1 execute`
+
+### Query patterns
+
+The Worker uses parameterized queries to prevent SQL injection:
+
+```typescript
+// Good: Parameterized query
+const result = await env.DB.prepare(
+  'SELECT * FROM users WHERE email = ? AND is_active = ?'
+).bind(email, true).first();
+
+// Bad: String concatenation (never do this)
+const result = await env.DB.prepare(
+  `SELECT * FROM users WHERE email = '${email}'`
+).first();
+```
+
+### Caching strategy
+
+Daily summaries are computed and cached in the `daily_summaries` table to avoid expensive aggregation queries:
+
+```typescript
+// Instead of summing activities on every request
+SELECT SUM(points_earned) FROM activities WHERE user_id = ? AND date = ?
+
+// Use cached summary
+SELECT total_points FROM daily_summaries WHERE user_id = ? AND date = ?
+```
+
+Summaries are updated when activities are logged and recalculated daily.
+
+## Data flow examples
+
+### Logging an activity
+
+```
+1. User clicks "Log Activity" button (Dashboard)
+2. Frontend calls POST /api/activities
+3. Worker validates JWT, extracts user_id
+4. Worker starts D1 transaction:
+   a. INSERT activity record
+   b. UPDATE or INSERT daily_summary
+   c. UPDATE user.current_streak if needed
+   d. Check for bonus multipliers
+5. Worker commits transaction
+6. Worker returns success with updated points
+7. Frontend invalidates relevant queries
+8. React Query refetches dashboard data
+9. UI updates with new totals and animations
+```
+
+### Viewing leaderboard
+
+```
+1. User navigates to /leaderboard (Weekly tab)
+2. Frontend calls GET /api/leaderboard/weekly
+3. Worker validates JWT
+4. Worker queries daily_summaries for current week:
+   SELECT user_id, SUM(total_points)
+   FROM daily_summaries
+   WHERE date >= ? AND date <= ?
+   GROUP BY user_id
+   ORDER BY SUM(total_points) DESC
+5. Worker joins with users table for names/avatars
+6. Worker returns ranked list
+7. Frontend renders leaderboard with position badges
+8. Query auto-refetches every 60 seconds
+```
+
+## Security architecture
+
+### Authentication tokens
+
+- **Access tokens**: Short-lived (15 minutes), included in `Authorization` header or cookie
+- **Refresh tokens**: Long-lived (7 days), stored in `refresh_tokens` table with hash
+- **Token rotation**: New refresh token issued on each refresh, old one revoked
+
+### Password security
+
+- Passwords hashed with bcrypt (cost factor 10)
+- Never stored or transmitted in plaintext
+- Password reset via magic links (not implemented yet)
+
+### Authorization
+
+Role-based access control (RBAC) with two roles:
+
+- **rep**: Can log own activities, view own history, view team/leaderboard
+- **admin**: All rep permissions plus user management, config changes, audit log
+
+Admin routes check `user.role === 'admin'` after authentication.
+
+### Audit logging
+
+All admin actions are logged to the `audit_log` table:
+
+```sql
+INSERT INTO audit_log (admin_id, action, entity_type, entity_id, old_value, new_value)
+VALUES (?, 'update_activity_type', 'activity_types', ?, ?, ?)
+```
+
+## Performance optimizations
+
+### Frontend
+
+- **Code splitting**: React.lazy() for admin routes
+- **Bundle optimization**: Vite tree-shaking and minification
+- **Asset caching**: Cloudflare CDN with long cache TTLs
+- **Prefetching**: React Router prefetches routes on hover
+
+### API
+
+- **Edge compute**: Workers run in 300+ locations worldwide
+- **Zero cold starts**: Workers stay warm with traffic
+- **Efficient queries**: Indexed columns for all WHERE clauses
+- **Batch operations**: Multiple activities can be logged in one request
+
+### Database
+
+- **Indexes**: All foreign keys and date columns indexed
+- **Denormalization**: Daily summaries avoid repeated aggregations
+- **Date strings**: Use TEXT for dates (YYYY-MM-DD) for easier range queries
+
+## Deployment architecture
+
+### Frontend deployment
+
+```bash
+npm run build           # Vite builds to dist/
+npm run pages:deploy    # Deploys to Cloudflare Pages
+```
+
+Cloudflare Pages automatically:
+- Serves static assets from CDN
+- Handles preview deployments for branches
+- Provides automatic HTTPS
+- Routes non-asset requests to Worker (for SSR if needed)
+
+### API deployment
+
+```bash
+npm run worker:deploy   # Deploys Worker to Cloudflare
+```
+
+The Worker is deployed to:
+- **Production**: `api.youvebeenheard.com/*` (custom domain)
+- **Dev**: `pulse-api.workers.dev/*` (workers.dev subdomain)
+
+### Database migrations
+
+Migrations are applied manually:
+
+```bash
+# Local development
+npm run db:migrate:local
+
+# Production
+npm run db:migrate:prod
+```
+
+Migrations are numbered sequentially (`0001_init.sql`, `0002_seed_user.sql`, etc.) and must be applied in order.
+
+## Environment configuration
+
+See [Project structure](/development/project-structure) for details on configuration files.
+
+### Frontend variables
+
+```bash
+# .env (build-time)
+VITE_API_URL=/api  # Proxied to Worker in dev
+```
+
+### Worker variables
+
+```toml
+# wrangler.toml
+[vars]
+ENVIRONMENT = "production"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "pulse_db"
+database_id = "0b338572-6072-400b-8d54-5a21235421c9"
+```
+
+```bash
+# .dev.vars (local secrets, gitignored)
+JWT_SECRET=your-256-bit-secret
+JWT_REFRESH_SECRET=your-other-256-bit-secret
+```
+
+Production secrets are set via:
+
+```bash
+wrangler secret put JWT_SECRET
+wrangler secret put JWT_REFRESH_SECRET
+```
+
+## Monitoring and observability
+
+Cloudflare provides built-in analytics:
+
+- **Workers Analytics**: Request volume, errors, latency (P50, P99)
+- **D1 Analytics**: Query performance, database size
+- **Pages Analytics**: Traffic, bandwidth, cache hit ratio
+
+Access via Cloudflare dashboard → Workers & Pages → pulse-api → Metrics.
+
+## Related topics
+
+- [Database schema](/development/database-schema) - Complete table definitions
+- [Tech stack](/development/tech-stack) - Libraries and dependencies
+- [Project structure](/development/project-structure) - File organization

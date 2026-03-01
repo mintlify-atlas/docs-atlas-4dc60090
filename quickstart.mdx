@@ -1,80 +1,261 @@
 ---
-title: "Quickstart"
-description: "Start building awesome documentation in minutes"
+title: Quickstart
+description: Get from signup to your first logged activity in 5 minutes.
 ---
 
-## Get started in three steps
+## Welcome to Pulse
 
-Get your documentation site running locally and make your first customization.
+This guide walks you through logging into Pulse, exploring the dashboard, logging your first activity, and viewing your results on the leaderboard.
 
-### Step 1: Set up your local environment
+<Steps>
+  <Step title="Access the platform">
+    Navigate to the Pulse web app:
 
-<AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
-    
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
-  </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
-    
-    <Tip>Your preview updates automatically as you edit files.</Tip>
-  </Accordion>
-</AccordionGroup>
+    ```bash
+    https://pulse.youvebeenheard.com
+    ```
 
-### Step 2: Deploy your changes
+    You'll land on the login page. If you don't have credentials yet, contact your admin to create your account.
 
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
-    
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
-</Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
+    <Note>
+      Your admin should provide you with:
+      - Email address (usually your company email)
+      - Temporary password (you'll be prompted to change it on first login)
+    </Note>
+  </Step>
 
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
+  <Step title="Log in to your account">
+    Enter your credentials and click **Sign In**.
 
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
+    ```typescript
+    // Login API endpoint: POST /api/auth/login
+    {
+      "email": "your.email@youvebeenheard.com",
+      "password": "your-secure-password"
+    }
+    ```
 
-### Step 3: Go live
+    The platform uses JWT authentication with HttpOnly cookies. Your session will:
+    - **Access token**: Valid for 15 minutes
+    - **Refresh token**: Valid for 7 days
+    - **Auto-refresh**: Seamless token renewal when you're active
 
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
-</Accordion>
+    <Check>If login succeeds, you'll be redirected to the Dashboard</Check>
+  </Step>
+
+  <Step title="Explore the dashboard">
+    The Dashboard is your home base. Here's what you'll see:
+
+    ### Points summary (top section)
+    - **Today's total points**: Your score for the current day
+    - **Current streak**: Consecutive days with logged activities
+    - **Targets hit**: Progress toward daily goals
+    - **Rank**: Your position on today's leaderboard
+
+    ### Quick log panel
+    The fastest way to log activities. Select an activity type from the grid:
+
+    | Activity | Points | Daily Target |
+    |----------|--------|-------------|
+    | LinkedIn Connections Sent | 1pt | 20 |
+    | LinkedIn Accepted | 3pt | 7 |
+    | LinkedIn Replies | 5pt | 3 |
+    | Emails Sent | 1pt | 12 |
+    | Email Replies | 5pt | 1 |
+    | Podcast Invites Sent | 2pt | 6 |
+    | Podcast Bookings | 25pt | 1 |
+    | Consulting Follow-Ups | 2pt | 2 |
+    | Consulting Calls Booked | 30pt | 0 |
+    | Deals Created | 100pt | 0 |
+
+    <Tip>
+      Activity types are fully configurable by admins. Points and targets can be adjusted based on team goals.
+    </Tip>
+  </Step>
+
+  <Step title="Log your first activity">
+    Let's log a LinkedIn connection request:
+
+    1. Click the **LinkedIn Connections Sent** card in the Quick Log panel
+    2. A modal appears. Enter the quantity (default is 1)
+    3. Optionally add notes like "Reached out to 20 SaaS founders"
+    4. Click **Log Activity**
+
+    The API request looks like this:
+
+    ```typescript
+    // POST /api/activities
+    {
+      "activityTypeId": "linkedin_sent",
+      "quantity": 20,
+      "notes": "Reached out to 20 SaaS founders"
+    }
+    ```
+
+    Behind the scenes, Pulse:
+    - Calculates your points: `20 activities × 1pt = 20pts`
+    - Checks for badge triggers (e.g., "First Activity" badge)
+    - Updates your daily summary
+    - Increments your streak if it's your first activity today
+    - Updates personal goals and challenges
+
+    <Check>You'll see a success message with your points earned!</Check>
+  </Step>
+
+  <Step title="View your results">
+    After logging, your dashboard updates automatically:
+
+    ### Today's progress section
+    Shows a progress bar for each activity type:
+
+    ```
+    LinkedIn Connections Sent: 20/20 ✓ (Target hit!)
+    Points earned: 20pts
+    ```
+
+    ### Points summary refresh
+    Your total points for the day increase from `0` → `20pts`.
+
+    ### Streak counter
+    If this is your first activity today:
+    - **Current streak**: Increments by 1
+    - **Longest streak**: Updates if you beat your record
+
+    <Note>
+      Streaks require activity on consecutive days. If you miss a day, your streak resets to 1.
+    </Note>
+  </Step>
+
+  <Step title="Check the leaderboard">
+    Navigate to **Leaderboard** in the bottom navigation.
+
+    You'll see three tabs:
+    - **Daily**: Today's rankings (resets at midnight)
+    - **Weekly**: Current week's performance (Monday–Sunday)
+    - **Monthly**: Full month leaderboard
+
+    Your entry shows:
+    ```
+    Rank: #3
+    Name: Your Name
+    Points: 20pts
+    Activities: 20
+    Streak: 1 day
+    Targets: 1/10
+    ```
+
+    <Tip>
+      The leaderboard updates in real-time. Refresh to see the latest standings as teammates log activities.
+    </Tip>
+  </Step>
+</Steps>
 
 ## Next steps
 
-Now that you have your docs running, explore these key features:
+Now that you've logged your first activity, here's what to do next:
 
 <CardGroup cols={2}>
-
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
-
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
-
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
-
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
-
+  <Card title="View your progress" icon="chart-line" href="/guide/viewing-progress">
+    Track your stats, view analytics, and monitor your performance over time
+  </Card>
+  <Card title="Explore team view" icon="users" href="/guide/team-view">
+    See team activity, collaborate with teammates, and view live updates
+  </Card>
+  <Card title="Learn about gamification" icon="trophy" href="/features/gamification">
+    Understand streaks, challenges, badges, and bonus points
+  </Card>
+  <Card title="Check the leaderboards" icon="medal" href="/features/leaderboards">
+    See daily, weekly, and monthly rankings and compete with your team
+  </Card>
 </CardGroup>
 
-<Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
-</Note>
+## Activity logging tips
+
+<Tip>**Batch logging**: Log activities in bulk at the end of your work session. The quantity field accepts up to 100 per log.</Tip>
+
+<Tip>**Add context with notes**: Use the notes field to track campaigns, message templates, or specific prospects. This helps with future analysis.</Tip>
+
+<Tip>**Log daily for streaks**: Even small activities count. Log at least one activity every day to maintain your streak multiplier.</Tip>
+
+<Warning>You can only delete activities from the current day. Plan your logging carefully or contact an admin to fix past entries.</Warning>
+
+## API response structure
+
+When you log an activity, Pulse returns detailed feedback:
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+    "activityTypeId": "linkedin_sent",
+    "activityName": "LinkedIn Connections Sent",
+    "quantity": 20,
+    "basePoints": 20,
+    "bonusPoints": 0,
+    "totalPoints": 20,
+    "date": "2026-03-01",
+    "goalCompleted": true,
+    "goalBonusPoints": 0,
+    "badgesEarned": [
+      {
+        "id": "badge_001",
+        "name": "First Activity",
+        "icon": "Star",
+        "bonusPoints": 10
+      }
+    ],
+    "challengeCompleted": false,
+    "challengeBonusPoints": 0
+  }
+}
+```
+
+<Check>The `badgesEarned` array tells you if you unlocked any achievements with this activity</Check>
+<Check>The `goalCompleted` flag shows if you hit a weekly personal goal</Check>
+<Check>The `challengeCompleted` flag indicates if you finished a team challenge</Check>
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="I can't log in">
+    **Check your credentials**: Verify your email and password with your admin.
+
+    **Clear cookies**: Old sessions might conflict. Clear your browser cookies for `pulse.youvebeenheard.com` and try again.
+
+    **Password reset**: Use the "Forgot Password" link on the login page to reset your password via email.
+  </Accordion>
+
+  <Accordion title="My activity didn't log">
+    **Check for errors**: Look for a red error message in the UI. Common issues:
+    - Quantity out of range (must be 1–100)
+    - Network connectivity problems
+    - Session expired (auto-refresh should handle this)
+
+    **Try again**: The API includes automatic retry logic for network errors. Wait 5 seconds and resubmit.
+  </Accordion>
+
+  <Accordion title="My streak didn't increment">
+    **Streak rules**:
+    - You must log at least one activity each day
+    - Days are based on UTC timezone
+    - Streaks reset to 1 if you miss a day (no grace period)
+
+    **Check yesterday's activity**: Navigate to History and filter by yesterday's date. If there's no entry, your streak reset.
+  </Accordion>
+
+  <Accordion title="The dashboard isn't updating">
+    **Automatic updates**: The dashboard uses TanStack Query with background polling. Updates should appear within 5-10 seconds.
+
+    **Force refresh**: Use your browser's refresh button (`Ctrl+R` or `Cmd+R`) to reload data from the server.
+
+    **Cache issues**: Hard refresh (`Ctrl+Shift+R` or `Cmd+Shift+R`) clears the cache and fetches fresh data.
+  </Accordion>
+</AccordionGroup>
+
+## Need help?
+
+Reach out to the team:
+- **Sales Channel**: [Zoom chat link](https://zoom.us/launch/chat/v2/eyJzaWQiOiJmMDMxMjFmODM3Y2Q0ZDM4ODZlZTI3NDQzOTU0MjkwNkBjb25mZXJlbmNlLnhtcHAuem9vbS51cyJ9)
+- **Email support**: greg@popularit.net
+- **Platform admin**: Contact your team administrator for account issues

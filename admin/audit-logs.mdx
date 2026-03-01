@@ -1,0 +1,378 @@
+---
+title: Audit logs
+description: View audit logs and track all administrative actions
+---
+
+The audit log provides a complete, immutable record of all administrative actions in Pulse. Every user modification, configuration change, and point adjustment is tracked.
+
+## Accessing audit logs
+
+Navigate to **Admin Panel** → **Audit Log** or visit `/admin/audit`.
+
+## What gets logged
+
+The audit system tracks these administrative actions:
+
+### User management actions
+
+- `CREATE_USER` - New user account created
+- `UPDATE_USER` - User details modified (name, email, role, status)
+- `DEACTIVATE_USER` - User account deactivated
+- `DELETE_USER_PERMANENT` - User permanently deleted
+- `RESET_PASSWORD` - Admin reset user password
+- `SEND_SETUP_EMAIL` - Account setup email sent/resent
+
+### Configuration actions
+
+- `UPDATE_CONFIG` - Activity type or bonus multiplier modified
+
+### Point adjustments
+
+- `CREATE_ADJUSTMENT` - Manual point adjustment created
+
+### Challenge management
+
+- `CREATE` - Challenge created (entity_type: `challenge`)
+- `DELETE` - Challenge deleted (entity_type: `challenge`)
+
+### Journal administration
+
+- `create_journal_section` - New journal section created
+- `update_journal_section` - Journal section modified
+
+## Audit log structure
+
+Each audit entry contains:
+
+<ParamField path="id" type="string">
+  Unique audit log entry ID
+</ParamField>
+
+<ParamField path="admin_id" type="string">
+  ID of the admin who performed the action
+</ParamField>
+
+<ParamField path="admin_name" type="string">
+  Display name of the admin (joined from users table)
+</ParamField>
+
+<ParamField path="action" type="string">
+  Action type (e.g., `CREATE_USER`, `UPDATE_CONFIG`)
+</ParamField>
+
+<ParamField path="entity_type" type="string">
+  Type of entity modified:
+  - `user`
+  - `activity_type`
+  - `bonus_multiplier`
+  - `point_adjustment`
+  - `challenge`
+  - `journal_section`
+</ParamField>
+
+<ParamField path="entity_id" type="string">
+  ID of the specific entity that was modified
+</ParamField>
+
+<ParamField path="oldValue" type="object">
+  Previous state before the change (JSON object). `null` for creation actions.
+</ParamField>
+
+<ParamField path="newValue" type="object">
+  New state after the change (JSON object). `null` for deletion actions.
+</ParamField>
+
+<ParamField path="created_at" type="string">
+  ISO 8601 timestamp of when the action occurred
+</ParamField>
+
+## Viewing audit logs
+
+### API: Get audit log
+
+```http
+GET /api/admin/audit?limit=50&offset=0&action=CREATE_USER&startDate=2024-03-01&endDate=2024-03-31
+```
+
+**Query parameters:**
+
+<ParamField query="limit" type="number" default="50">
+  Number of entries to return (max 100)
+</ParamField>
+
+<ParamField query="offset" type="number" default="0">
+  Pagination offset
+</ParamField>
+
+<ParamField query="action" type="string">
+  Filter by specific action type (e.g., `UPDATE_USER`)
+</ParamField>
+
+<ParamField query="startDate" type="string">
+  Filter entries on or after this date (YYYY-MM-DD format)
+</ParamField>
+
+<ParamField query="endDate" type="string">
+  Filter entries on or before this date (YYYY-MM-DD format)
+</ParamField>
+
+**Response:**
+
+```json
+{
+  "success": true,
+  "data": {
+    "logs": [
+      {
+        "id": "audit_abc123",
+        "admin_id": "usr_admin1",
+        "admin_name": "Sarah Chen",
+        "action": "CREATE_USER",
+        "entity_type": "user",
+        "entity_id": "usr_new456",
+        "oldValue": null,
+        "newValue": {
+          "email": "john@youvebeenheard.com",
+          "name": "John Smith",
+          "role": "rep",
+          "passwordProvided": false
+        },
+        "created_at": "2024-03-01T10:30:00Z"
+      },
+      {
+        "id": "audit_xyz789",
+        "admin_id": "usr_admin1",
+        "admin_name": "Sarah Chen",
+        "action": "UPDATE_CONFIG",
+        "entity_type": "activity_type",
+        "entity_id": "linkedin_reply",
+        "oldValue": {
+          "points_per_unit": 5,
+          "daily_target": 3
+        },
+        "newValue": {
+          "points_per_unit": 10,
+          "daily_target": 5
+        },
+        "created_at": "2024-03-01T14:45:00Z"
+      }
+    ]
+  }
+}
+```
+
+Logs are returned in reverse chronological order (newest first).
+
+## Filtering audit logs
+
+The audit log interface provides several filters:
+
+<Steps>
+  <Step title="Filter by action type">
+    Use the **Action Type** dropdown to show only specific actions:
+    - All Actions
+    - User Created
+    - User Updated
+    - User Deactivated
+    - Password Reset
+    - Config Updated
+    - Points Adjusted
+  </Step>
+  
+  <Step title="Filter by date range">
+    Set **Start Date** and/or **End Date** to narrow results to a specific time period
+  </Step>
+  
+  <Step title="Clear filters">
+    Click **Clear Filters** to reset all filters and view all entries
+  </Step>
+</Steps>
+
+## Viewing detailed changes
+
+Audit entries with `oldValue` or `newValue` data can be expanded:
+
+<Steps>
+  <Step title="Click on an audit entry">
+    Entries with detailed data show a chevron icon
+  </Step>
+  
+  <Step title="View previous state">
+    The **Previous** section shows data before the change (highlighted in red)
+  </Step>
+  
+  <Step title="View updated state">
+    The **Updated** section shows data after the change (highlighted in green)
+  </Step>
+</Steps>
+
+Both states are displayed as formatted JSON for easy comparison.
+
+## Example audit scenarios
+
+### User creation
+
+```json
+{
+  "action": "CREATE_USER",
+  "entity_type": "user",
+  "oldValue": null,
+  "newValue": {
+    "email": "jane@youvebeenheard.com",
+    "name": "Jane Doe",
+    "role": "rep",
+    "passwordProvided": false
+  }
+}
+```
+
+### User role change
+
+```json
+{
+  "action": "UPDATE_USER",
+  "entity_type": "user",
+  "oldValue": {
+    "role": "rep",
+    "is_active": true
+  },
+  "newValue": {
+    "role": "admin"
+  }
+}
+```
+
+### Point adjustment
+
+```json
+{
+  "action": "CREATE_ADJUSTMENT",
+  "entity_type": "point_adjustment",
+  "oldValue": null,
+  "newValue": {
+    "userId": "usr_abc123",
+    "userName": "John Smith",
+    "points": 50,
+    "reason": "Bonus for exceptional outreach this week"
+  }
+}
+```
+
+### Activity configuration change
+
+```json
+{
+  "action": "UPDATE_CONFIG",
+  "entity_type": "activity_type",
+  "oldValue": {
+    "id": "podcast_booked",
+    "name": "Podcast Bookings",
+    "points_per_unit": 25,
+    "daily_target": 1,
+    "is_active": true
+  },
+  "newValue": {
+    "points_per_unit": 30,
+    "daily_target": 2
+  }
+}
+```
+
+### User permanent deletion
+
+```json
+{
+  "action": "DELETE_USER_PERMANENT",
+  "entity_type": "user",
+  "oldValue": {
+    "email": "test@youvebeenheard.com",
+    "name": "Test User",
+    "role": "rep"
+  },
+  "newValue": {
+    "keepActivityData": true
+  }
+}
+```
+
+## Audit log schema
+
+```sql
+CREATE TABLE audit_log (
+    id TEXT PRIMARY KEY,
+    admin_id TEXT NOT NULL,
+    action TEXT NOT NULL,
+    entity_type TEXT,
+    entity_id TEXT,
+    old_value TEXT,        -- JSON string
+    new_value TEXT,        -- JSON string
+    ip_address TEXT,       -- Reserved for future use
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (admin_id) REFERENCES users(id)
+);
+
+CREATE INDEX idx_audit_log_admin ON audit_log(admin_id);
+CREATE INDEX idx_audit_log_created ON audit_log(created_at);
+```
+
+## Data retention
+
+Audit logs are **never automatically deleted**. They serve as a permanent compliance and security record.
+
+If you need to purge old audit logs for storage reasons, contact your database administrator to manually delete entries older than your retention policy.
+
+<Warning>
+Audit log deletion should be extremely rare and only performed for compliance reasons (e.g., legal data retention limits). Audit logs are your security and accountability trail.
+</Warning>
+
+## Security considerations
+
+### What is NOT logged
+
+- **Passwords**: Password hashes are never logged. Password reset actions are logged, but the actual password value is not.
+- **Authentication tokens**: JWTs and refresh tokens are not logged.
+- **Read operations**: Viewing data (GET requests) is not logged - only modifications.
+
+### Admin accountability
+
+Every action is tied to the admin who performed it via `admin_id`. If a user is deleted, their audit entries are preserved:
+
+- If the admin is deleted, their `admin_id` in audit logs is reassigned to the admin who performed the deletion
+- This prevents orphaned audit entries
+
+### Foreign key handling on user deletion
+
+When a user is permanently deleted:
+
+```typescript
+// Preserve audit trail by reassigning to current admin
+await env.DB.prepare(
+  'UPDATE audit_log SET admin_id = ? WHERE admin_id = ?'
+).bind(currentAdmin.id, deletedUser.id).run();
+```
+
+This ensures you can always trace who performed an action, even if the original admin account no longer exists.
+
+## Performance
+
+Audit log queries are optimized with indexes on:
+
+- `admin_id` - Fast filtering by admin
+- `created_at` - Fast date range queries
+
+For large deployments (100k+ entries), consider:
+
+- Increasing `limit` incrementally instead of loading all entries
+- Using date range filters to narrow result sets
+- Archiving old entries to a separate compliance database
+
+## Compliance and GDPR
+
+Audit logs may contain personal data (names, emails). When processing GDPR deletion requests:
+
+1. **User deletion**: Use the permanent delete API with appropriate `keepActivityData` setting
+2. **Audit log handling**: 
+   - Option 1: Keep audit logs intact (log retention is a legitimate compliance interest)
+   - Option 2: Redact PII from `old_value` and `new_value` JSON while preserving the action record
+
+Consult your legal team for your organization's specific requirements.

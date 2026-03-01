@@ -1,0 +1,519 @@
+---
+title: Project structure
+description: Directory structure and file organization of the Pulse codebase
+---
+
+Pulse follows a standard Vite + React project structure with Cloudflare Workers for the backend.
+
+## Root directory
+
+```
+pulse/
+├── .claude/              # Claude AI context files
+├── .github/              # GitHub Actions workflows
+├── migrations/           # D1 database migrations (SQL)
+├── public/               # Static assets (images, favicon)
+├── scripts/              # Deployment scripts
+├── src/                  # React frontend source
+├── workers/              # Cloudflare Workers API
+├── .env.example          # Environment variable template
+├── .gitignore            # Git ignore rules
+├── CLAUDE.md             # Developer guide for Claude
+├── README.md             # Project documentation
+├── index.html            # HTML entry point
+├── package.json          # Dependencies and scripts
+├── postcss.config.js     # PostCSS (Tailwind) config
+├── tailwind.config.js    # Tailwind theme customization
+├── tsconfig.json         # TypeScript config (frontend)
+├── tsconfig.node.json    # TypeScript config (build tools)
+├── tsconfig.worker.json  # TypeScript config (Workers)
+├── vite.config.ts        # Vite build configuration
+└── wrangler.toml         # Cloudflare Workers config
+```
+
+## Frontend structure (`src/`)
+
+```
+src/
+├── components/           # Reusable React components
+│   ├── analytics/        # Charts and data visualizations
+│   ├── celebrations/     # Achievement animations
+│   ├── dashboard/        # Dashboard-specific components
+│   ├── guests/           # Podcast guest management
+│   ├── layout/           # Layout components (Sidebar, Header)
+│   ├── leads/            # Lead tracking components
+│   ├── opportunities/    # Sales opportunity components
+│   └── team/             # Team view components
+├── hooks/                # Custom React hooks
+├── lib/                  # Utility functions and configs
+│   └── formatters/       # Date, currency, number formatting
+├── pages/                # Route-level page components
+│   └── admin/            # Admin panel pages
+├── stores/               # Zustand state stores
+├── styles/               # Global CSS (Tailwind imports)
+├── test/                 # Test utilities and setup
+├── App.tsx               # Root component with router
+├── main.tsx              # React entry point
+└── vite-env.d.ts         # Vite type definitions
+```
+
+### Component organization
+
+**By feature, not type:**
+
+```
+components/
+└── dashboard/
+    ├── PointsSummary.tsx      # Shows today's points
+    ├── QuickLogPanel.tsx      # Activity logging form
+    ├── TodayProgress.tsx      # Daily targets progress
+    └── MiniLeaderboard.tsx    # Top 3 performers
+```
+
+**Component file structure:**
+
+```typescript
+// PointsSummary.tsx
+import { useQuery } from '@tanstack/react-query';
+import { Trophy } from 'lucide-react';
+import { api } from '@/lib/api';
+
+interface PointsSummaryProps {
+  userId: string;
+}
+
+export function PointsSummary({ userId }: PointsSummaryProps) {
+  const { data, isLoading } = useQuery({
+    queryKey: ['points', userId],
+    queryFn: () => api.points.getTotal(userId),
+  });
+
+  if (isLoading) return <Skeleton />;
+
+  return (
+    <div className="card">
+      <Trophy className="text-ybh-yellow" />
+      <h3>{data.total} points</h3>
+    </div>
+  );
+}
+```
+
+**Rules:**
+- One component per file
+- Named exports for components
+- Default exports only for pages
+- Co-locate tests: `PointsSummary.test.tsx`
+
+### Hooks (`src/hooks/`)
+
+```
+hooks/
+├── useActivities.ts      # Activity CRUD operations
+├── useAuth.ts            # Authentication state
+├── useLeaderboard.ts     # Leaderboard data fetching
+└── useToast.ts           # Toast notification helper
+```
+
+**Example hook:**
+
+```typescript
+// useActivities.ts
+import { useQuery, useMutation } from '@tanstack/react-query';
+import { api } from '@/lib/api';
+
+export function useActivities(date: string) {
+  return useQuery({
+    queryKey: ['activities', date],
+    queryFn: () => api.activities.getByDate(date),
+  });
+}
+
+export function useLogActivity() {
+  return useMutation({
+    mutationFn: api.activities.create,
+    onSuccess: () => {
+      // Invalidate relevant queries
+      queryClient.invalidateQueries(['activities']);
+      queryClient.invalidateQueries(['leaderboard']);
+    },
+  });
+}
+```
+
+### Stores (`src/stores/`)
+
+```
+stores/
+├── ui.store.ts           # Sidebar, modals, theme
+├── toast.store.ts        # Toast notifications
+└── celebration.store.ts  # Achievement animations
+```
+
+**Example store:**
+
+```typescript
+// ui.store.ts
+import { create } from 'zustand';
+
+interface UIStore {
+  sidebarOpen: boolean;
+  toggleSidebar: () => void;
+  activeModal: string | null;
+  openModal: (id: string) => void;
+  closeModal: () => void;
+}
+
+export const useUIStore = create<UIStore>((set) => ({
+  sidebarOpen: true,
+  toggleSidebar: () => set((s) => ({ sidebarOpen: !s.sidebarOpen })),
+  activeModal: null,
+  openModal: (id) => set({ activeModal: id }),
+  closeModal: () => set({ activeModal: null }),
+}));
+```
+
+### Pages (`src/pages/`)
+
+```
+pages/
+├── DashboardPage.tsx      # /dashboard
+├── TeamPage.tsx           # /team
+├── LeaderboardPage.tsx    # /leaderboard
+├── HistoryPage.tsx        # /history
+├── LoginPage.tsx          # /login
+└── admin/
+    ├── AdminDashboard.tsx   # /admin
+    ├── UsersPage.tsx        # /admin/users
+    ├── ConfigPage.tsx       # /admin/config
+    └── AuditPage.tsx        # /admin/audit
+```
+
+**Page structure:**
+
+```typescript
+// DashboardPage.tsx (default export)
+export default function DashboardPage() {
+  return (
+    <div className="page">
+      <h1>Dashboard</h1>
+      <PointsSummary />
+      <QuickLogPanel />
+      <TodayProgress />
+    </div>
+  );
+}
+```
+
+## Backend structure (`workers/`)
+
+```
+workers/
+└── api/
+    ├── routes/              # API route handlers
+    │   ├── auth.ts          # /api/auth/* endpoints
+    │   ├── activities.ts    # /api/activities/* endpoints
+    │   ├── leaderboard.ts   # /api/leaderboard/* endpoints
+    │   ├── team.ts          # /api/team/* endpoints
+    │   └── admin.ts         # /api/admin/* endpoints
+    ├── utils/               # Helper functions
+    │   ├── auth.ts          # JWT, bcrypt, token validation
+    │   ├── db.ts            # Database query helpers
+    │   ├── errors.ts        # Error response builders
+    │   └── cors.ts          # CORS middleware
+    ├── index.ts             # Main Worker entry point
+    └── types.ts             # TypeScript types and interfaces
+```
+
+### Worker entry point (`workers/api/index.ts`)
+
+```typescript
+import { authRoutes } from './routes/auth';
+import { activityRoutes } from './routes/activities';
+import { corsMiddleware } from './utils/cors';
+import { authMiddleware } from './utils/auth';
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    // CORS preflight
+    if (request.method === 'OPTIONS') {
+      return corsMiddleware(request);
+    }
+
+    const url = new URL(request.url);
+
+    // Route matching
+    if (url.pathname.startsWith('/api/auth')) {
+      return authRoutes.handle(request, env);
+    }
+
+    // Protected routes require auth
+    const user = await authMiddleware(request, env);
+    if (!user) {
+      return new Response(JSON.stringify({ error: 'Unauthorized' }), {
+        status: 401,
+      });
+    }
+
+    if (url.pathname.startsWith('/api/activities')) {
+      return activityRoutes.handle(request, env, user);
+    }
+
+    // ... more routes
+
+    return new Response('Not Found', { status: 404 });
+  },
+};
+```
+
+### Route structure
+
+```typescript
+// routes/activities.ts
+import { Env, User } from '../types';
+
+export const activityRoutes = {
+  async handle(request: Request, env: Env, user: User): Promise<Response> {
+    const url = new URL(request.url);
+
+    if (url.pathname === '/api/activities' && request.method === 'GET') {
+      return this.getActivities(request, env, user);
+    }
+
+    if (url.pathname === '/api/activities' && request.method === 'POST') {
+      return this.createActivity(request, env, user);
+    }
+
+    return new Response('Not Found', { status: 404 });
+  },
+
+  async getActivities(request: Request, env: Env, user: User) {
+    const activities = await env.DB.prepare(
+      'SELECT * FROM activities WHERE user_id = ? ORDER BY logged_at DESC'
+    ).bind(user.id).all();
+
+    return new Response(JSON.stringify({ success: true, data: activities }), {
+      headers: { 'Content-Type': 'application/json' },
+    });
+  },
+
+  async createActivity(request: Request, env: Env, user: User) {
+    const body = await request.json();
+    // ... validation and insert logic
+    return new Response(JSON.stringify({ success: true }), { status: 201 });
+  },
+};
+```
+
+## Database migrations (`migrations/`)
+
+```
+migrations/
+├── 0001_init.sql                    # Initial schema
+├── 0002_seed_user.sql               # Default admin user
+├── 0003_cleanup_test_data.sql       # Remove test data
+├── 0004_personal_goals.sql          # Add personal goals table
+├── 0005_badges.sql                  # Add badges system
+├── 0006_challenges.sql              # Add challenges table
+├── 0007_add_indexes.sql             # Performance indexes
+├── 0008_remove_deals.sql            # Schema changes
+└── ... (43 total migrations)
+```
+
+**Migration naming:**
+- Format: `NNNN_description.sql`
+- Applied in numeric order
+- Never edit existing migrations (create new ones)
+
+**Example migration:**
+
+```sql
+-- 0004_personal_goals.sql
+CREATE TABLE IF NOT EXISTS personal_goals (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    activity_type_id TEXT NOT NULL,
+    target_quantity INTEGER NOT NULL,
+    period TEXT NOT NULL CHECK(period IN ('daily', 'weekly', 'monthly')),
+    is_active BOOLEAN DEFAULT TRUE,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id),
+    FOREIGN KEY (activity_type_id) REFERENCES activity_types(id)
+);
+
+CREATE INDEX idx_goals_user ON personal_goals(user_id);
+```
+
+## Configuration files
+
+### `package.json`
+
+**Dependencies** - See [Tech stack](/development/tech-stack) for details.
+
+**Scripts:**
+
+```json
+{
+  "dev": "vite",                     // Frontend dev server
+  "build": "tsc -b && vite build",   // Type-check + build
+  "worker:dev": "wrangler dev workers/api/index.ts --local",  // Worker dev
+  "worker:deploy": "wrangler deploy workers/api/index.ts",    // Deploy Worker
+  "db:migrate:local": "wrangler d1 execute pulse_db --local --file=./migrations/0001_init.sql",
+  "db:migrate:prod": "wrangler d1 execute pulse_db --file=./migrations/0001_init.sql",
+  "test": "vitest run",              // Run tests once
+  "test:watch": "vitest",            // Watch mode
+  "lint": "eslint ."
+}
+```
+
+### `wrangler.toml`
+
+**Cloudflare Workers configuration:**
+
+```toml
+name = "pulse-api"
+main = "workers/api/index.ts"
+compatibility_date = "2024-11-01"
+compatibility_flags = ["nodejs_compat"]
+
+routes = [
+  { pattern = "api.youvebeenheard.com/*", zone_name = "youvebeenheard.com" }
+]
+
+[vars]
+ENVIRONMENT = "production"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "pulse_db"
+database_id = "0b338572-6072-400b-8d54-5a21235421c9"
+```
+
+### `vite.config.ts`
+
+**Build and dev server configuration:**
+
+```typescript
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
+
+export default defineConfig({
+  plugins: [react()],
+  resolve: {
+    alias: {
+      '@': '/src',  // Import alias (@/components/Button)
+    },
+  },
+  server: {
+    proxy: {
+      '/api': 'http://localhost:8787',  // Proxy API to Worker
+    },
+  },
+  test: {
+    globals: true,
+    environment: 'jsdom',
+  },
+});
+```
+
+### `tailwind.config.js`
+
+**Theme customization:**
+
+```javascript
+module.exports = {
+  content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
+  theme: {
+    extend: {
+      colors: {
+        'ybh-yellow': '#D5B800',
+        'ybh-orange': '#E87B07',
+        'ybh-red': '#E63E17',
+        'ybh-bg-primary': '#06080C',
+        // ... more brand colors
+      },
+      fontFamily: {
+        display: ['Bebas Neue', 'sans-serif'],
+        body: ['Outfit', 'sans-serif'],
+      },
+    },
+  },
+};
+```
+
+### `tsconfig.json`
+
+**TypeScript configuration:**
+
+```json
+{
+  "compilerOptions": {
+    "target": "ES2020",
+    "lib": ["ES2020", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "jsx": "react-jsx",
+    "paths": {
+      "@/*": ["./src/*"]  // Alias for imports
+    }
+  },
+  "include": ["src"]
+}
+```
+
+## Environment variables
+
+### Frontend (`.env`)
+
+```bash
+VITE_API_URL=/api  # API endpoint (proxied in dev)
+```
+
+### Worker (`.dev.vars`)
+
+**Local development secrets (gitignored):**
+
+```bash
+JWT_SECRET=your-256-bit-secret-key-here
+JWT_REFRESH_SECRET=your-other-256-bit-secret-here
+```
+
+**Production secrets:**
+
+Set via Wrangler:
+
+```bash
+wrangler secret put JWT_SECRET
+wrangler secret put JWT_REFRESH_SECRET
+```
+
+## Static assets (`public/`)
+
+```
+public/
+├── images/
+│   └── logo.png       # YBH logo
+├── favicon.ico        # Browser favicon
+└── robots.txt         # Search engine rules (disallow all for internal tool)
+```
+
+Files in `public/` are copied to build output as-is.
+
+## Documentation files
+
+```
+.claude/
+├── architecture.md    # System architecture overview
+├── guidelines.md      # Development guidelines
+└── project.md         # Project context for AI
+
+CLAUDE.md              # Quick reference for Claude Code
+README.md              # Getting started guide
+```
+
+## Related topics
+
+- [Architecture](/development/architecture) - How components interact
+- [Tech stack](/development/tech-stack) - What each tool does
+- [Database schema](/development/database-schema) - Table structure

@@ -1,0 +1,294 @@
+---
+title: Activities
+description: Endpoints for logging and managing sales activities
+---
+
+Sales reps log daily activities like LinkedIn outreach, emails, podcast invites, and consulting calls.
+
+## Get activity types
+
+Retrieve all available activity types.
+
+```bash GET /api/activities/types
+curl https://api.youvebeenheard.com/api/activities/types
+```
+
+**Authentication:** Not required
+
+<ResponseField name="results" type="array">
+  Array of activity type objects
+  <ResponseField name="id" type="string">
+    Activity type ID
+  </ResponseField>
+  <ResponseField name="name" type="string">
+    Activity name
+  </ResponseField>
+  <ResponseField name="short_name" type="string">
+    Abbreviated name
+  </ResponseField>
+  <ResponseField name="category" type="string">
+    Activity category
+  </ResponseField>
+  <ResponseField name="points_per_unit" type="number">
+    Points awarded per activity
+  </ResponseField>
+  <ResponseField name="daily_target" type="number">
+    Daily target count
+  </ResponseField>
+  <ResponseField name="icon" type="string">
+    Icon identifier
+  </ResponseField>
+  <ResponseField name="color" type="string">
+    Color code
+  </ResponseField>
+  <ResponseField name="is_active" type="boolean">
+    Whether the activity type is active
+  </ResponseField>
+</ResponseField>
+
+### Error codes
+
+- `DB_ERROR` - Database error
+
+## Get today's progress
+
+Retrieve the authenticated user's activity summary for today.
+
+```bash GET /api/activities/today
+curl https://api.youvebeenheard.com/api/activities/today \
+  -H "Cookie: access_token=..."
+```
+
+**Authentication:** Required
+
+<ResponseField name="date" type="string">
+  Today's date (YYYY-MM-DD)
+</ResponseField>
+<ResponseField name="totalPoints" type="number">
+  Total points earned today
+</ResponseField>
+<ResponseField name="totalActivities" type="number">
+  Total activities logged
+</ResponseField>
+<ResponseField name="targetsHit" type="number">
+  Number of targets met
+</ResponseField>
+<ResponseField name="totalTargets" type="number">
+  Total number of targets
+</ResponseField>
+<ResponseField name="streak" type="number">
+  Current streak (days)
+</ResponseField>
+<ResponseField name="longestStreak" type="number">
+  Longest streak
+</ResponseField>
+<ResponseField name="firstOfDay" type="boolean">
+  First activity of the day
+</ResponseField>
+<ResponseField name="progress" type="array">
+  Progress by activity type
+  <ResponseField name="activityTypeId" type="string">
+    Activity type ID
+  </ResponseField>
+  <ResponseField name="name" type="string">
+    Activity name
+  </ResponseField>
+  <ResponseField name="count" type="number">
+    Activities logged
+  </ResponseField>
+  <ResponseField name="target" type="number">
+    Daily target
+  </ResponseField>
+  <ResponseField name="points" type="number">
+    Points earned
+  </ResponseField>
+</ResponseField>
+
+### Error codes
+
+- `UNAUTHORIZED` - Authentication required
+- `DB_ERROR` - Database error
+
+## Log activity
+
+Log a new sales activity.
+
+```bash POST /api/activities
+curl -X POST https://api.youvebeenheard.com/api/activities \
+  -H "Cookie: access_token=..." \
+  -H "Content-Type: application/json" \
+  -d '{
+    "activityTypeId": "linkedin_sent",
+    "quantity": 5,
+    "notes": "Reached out to prospects"
+  }'
+```
+
+**Authentication:** Required
+
+<ParamField body="activityTypeId" type="string" required>
+  Activity type ID
+</ParamField>
+
+<ParamField body="quantity" type="number">
+  Number of activities (default: 1, max: 100)
+</ParamField>
+
+<ParamField body="notes" type="string">
+  Optional notes
+</ParamField>
+
+<ParamField body="linkedinMessageId" type="string">
+  Link to LinkedIn message (only for `linkedin_sent` activities)
+</ParamField>
+
+<ParamField body="guestId" type="string">
+  Associate activity with a guest
+</ParamField>
+
+<ResponseField name="id" type="string">
+  Activity ID
+</ResponseField>
+<ResponseField name="activityTypeId" type="string">
+  Activity type
+</ResponseField>
+<ResponseField name="activityName" type="string">
+  Activity name
+</ResponseField>
+<ResponseField name="quantity" type="number">
+  Quantity logged
+</ResponseField>
+<ResponseField name="basePoints" type="number">
+  Base points earned
+</ResponseField>
+<ResponseField name="bonusPoints" type="number">
+  Bonus points from badges/challenges
+</ResponseField>
+<ResponseField name="totalPoints" type="number">
+  Total points earned
+</ResponseField>
+<ResponseField name="date" type="string">
+  Activity date
+</ResponseField>
+<ResponseField name="goalCompleted" type="boolean">
+  Whether a goal was completed
+</ResponseField>
+<ResponseField name="badgesEarned" type="array">
+  New badges earned
+</ResponseField>
+<ResponseField name="challengeCompleted" type="boolean">
+  Whether a challenge was completed
+</ResponseField>
+
+### Error codes
+
+- `UNAUTHORIZED` - Authentication required
+- `INVALID_INPUT` - Missing or invalid parameters
+- `NOT_FOUND` - Activity type or linked entity not found
+- `LOG_FAILED` - Server error
+
+## Get activity history
+
+Retrieve the authenticated user's activity history.
+
+```bash GET /api/activities
+curl https://api.youvebeenheard.com/api/activities?page=1&limit=20 \
+  -H "Cookie: access_token=..."
+```
+
+**Authentication:** Required
+
+<ParamField query="page" type="number">
+  Page number (default: 1)
+</ParamField>
+
+<ParamField query="limit" type="number">
+  Items per page (default: 20, max: 100)
+</ParamField>
+
+<ParamField query="startDate" type="string">
+  Filter by start date (YYYY-MM-DD)
+</ParamField>
+
+<ParamField query="endDate" type="string">
+  Filter by end date (YYYY-MM-DD)
+</ParamField>
+
+<ParamField query="typeId" type="string">
+  Filter by activity type ID
+</ParamField>
+
+<ResponseField name="activities" type="array">
+  Array of activity objects
+  <ResponseField name="id" type="string">
+    Activity ID
+  </ResponseField>
+  <ResponseField name="activity_name" type="string">
+    Activity type name
+  </ResponseField>
+  <ResponseField name="activity_icon" type="string">
+    Activity icon
+  </ResponseField>
+  <ResponseField name="quantity" type="number">
+    Quantity
+  </ResponseField>
+  <ResponseField name="points_earned" type="number">
+    Points earned
+  </ResponseField>
+  <ResponseField name="logged_at" type="string">
+    Timestamp
+  </ResponseField>
+  <ResponseField name="notes" type="string">
+    Notes
+  </ResponseField>
+</ResponseField>
+<ResponseField name="pagination" type="object">
+  <ResponseField name="page" type="number">
+    Current page
+  </ResponseField>
+  <ResponseField name="limit" type="number">
+    Items per page
+  </ResponseField>
+  <ResponseField name="total" type="number">
+    Total items
+  </ResponseField>
+  <ResponseField name="totalPages" type="number">
+    Total pages
+  </ResponseField>
+</ResponseField>
+
+### Error codes
+
+- `UNAUTHORIZED` - Authentication required
+- `DB_ERROR` - Database error
+
+## Delete activity
+
+Delete a logged activity (same-day only).
+
+```bash DELETE /api/activities/:id
+curl -X DELETE https://api.youvebeenheard.com/api/activities/abc123 \
+  -H "Cookie: access_token=..."
+```
+
+**Authentication:** Required
+
+<ResponseField name="deleted" type="boolean">
+  Whether deletion succeeded
+</ResponseField>
+<ResponseField name="activityId" type="string">
+  Deleted activity ID
+</ResponseField>
+<ResponseField name="pointsRemoved" type="number">
+  Points removed
+</ResponseField>
+<ResponseField name="quantityRemoved" type="number">
+  Quantity removed
+</ResponseField>
+
+### Error codes
+
+- `UNAUTHORIZED` - Authentication required
+- `NOT_FOUND` - Activity not found
+- `FORBIDDEN` - You can only delete your own activities from today
+- `DB_ERROR` - Database error

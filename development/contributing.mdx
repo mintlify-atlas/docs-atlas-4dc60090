@@ -1,0 +1,251 @@
+---
+title: Contributing
+description: Guidelines for contributing to the Pulse platform codebase
+---
+
+## Overview
+
+Pulse is a gamified sales activity tracking platform built with React, TypeScript, and Cloudflare's edge computing stack. We welcome contributions that improve the platform while maintaining code quality and consistency.
+
+## Development setup
+
+Before contributing, you'll need to set up your local development environment.
+
+### Prerequisites
+
+- Node.js 18 or higher
+- npm package manager
+- Cloudflare account with Workers and D1 access
+- Wrangler CLI installed globally: `npm install -g wrangler`
+
+### Initial setup
+
+1. **Clone the repository**
+
+   ```bash
+   git clone <repo-url>
+   cd ybh-sales-platform
+   ```
+
+2. **Install dependencies**
+
+   ```bash
+   npm install
+   ```
+
+3. **Configure Cloudflare authentication**
+
+   ```bash
+   wrangler login
+   ```
+
+4. **Set up environment variables**
+
+   Create a `.dev.vars` file in the project root:
+
+   ```env
+   JWT_SECRET=your-256-bit-secret-here-generate-with-openssl
+   JWT_REFRESH_SECRET=another-256-bit-secret-here
+   ENVIRONMENT=development
+   ```
+
+   <Warning>
+   Never commit `.dev.vars` to version control. It's already included in `.gitignore`.
+   </Warning>
+
+5. **Set up the database**
+
+   ```bash
+   # Run migrations locally
+   npm run db:migrate:local
+   ```
+
+6. **Start development servers**
+
+   You'll need two terminal windows:
+
+   ```bash
+   # Terminal 1: Frontend (runs on http://localhost:5173)
+   npm run dev
+
+   # Terminal 2: API (runs on http://localhost:8787)
+   npm run worker:dev
+   ```
+
+## Contribution workflow
+
+### 1. Create a feature branch
+
+Always work on a feature branch, never directly on `main` or `master`.
+
+```bash
+git checkout -b feature/your-feature-name
+```
+
+Use descriptive branch names:
+- `feature/add-activity-filters`
+- `fix/cors-auth-error`
+- `refactor/user-state-management`
+
+### 2. Make your changes
+
+Follow the project's coding conventions and architecture patterns:
+
+#### Code conventions
+
+**TypeScript**
+- Enable strict mode - no `any` types
+- Use `interface` for object shapes, `type` for unions
+- Include explicit return types on all functions
+- Avoid non-null assertions (`!`)
+
+**React**
+- Use functional components only
+- Named exports for components, default exports only for pages
+- Keep components under 150 lines (split if larger)
+- Use React Query hooks for data fetching, not `useEffect` + fetch
+
+**File naming**
+- Components: `PascalCase.tsx`
+- Hooks: `useFeature.ts`
+- Stores: `feature.store.ts`
+- API routes: `kebab-case.ts`
+
+**Forbidden practices**
+- `console.log` in production code
+- `// @ts-ignore` or `// @ts-nocheck`
+- Inline styles (except for dynamic values)
+- `setTimeout` for state synchronization
+
+#### State management pattern
+
+1. **Server state** → TanStack Query (all API data)
+2. **Global UI state** → Zustand stores (`ui.store.ts`, `toast.store.ts`, `celebration.store.ts`)
+3. **Local state** → `useState` for component-specific data
+
+<Note>
+Never duplicate server state in Zustand stores.
+</Note>
+
+#### Database guidelines
+
+- Always use parameterized queries - never concatenate user input
+- Soft deletes: Activities use the `deleted_at` column
+- Use TEXT for IDs (UUIDs), not INTEGER
+- Place migrations in the `migrations/` folder and apply them in numeric order
+
+### 3. Test your changes
+
+Run tests to ensure your changes don't break existing functionality:
+
+```bash
+# Run all tests
+npm test
+
+# Run tests in watch mode during development
+npm test:watch
+
+# Run tests with visual dashboard
+npm test:ui
+
+# Run specific test file
+npm test -- src/components/Button.test.tsx
+```
+
+**Test file conventions**
+- Co-locate test files with source: `Button.tsx` → `Button.test.tsx`
+- Write tests for new features and bug fixes
+- Ensure all tests pass before submitting your PR
+
+### 4. Verify the build
+
+Before submitting your pull request, verify that the project builds successfully:
+
+```bash
+npm run build
+```
+
+This runs TypeScript compilation and Vite bundling. Fix any errors before proceeding.
+
+### 5. Lint your code
+
+Ensure your code follows the project's style guidelines:
+
+```bash
+npm run lint
+```
+
+### 6. Commit your changes
+
+Write clear, descriptive commit messages that explain the "why" rather than the "what":
+
+```bash
+git add .
+git commit -m "Add activity filtering to improve user experience"
+```
+
+**Good commit messages:**
+- "Fix CORS error by updating cookie settings"
+- "Add real-time team activity updates"
+- "Refactor authentication flow for better security"
+
+**Poor commit messages:**
+- "Update files"
+- "Fix bug"
+- "Changes"
+
+### 7. Push and create a pull request
+
+Push your branch to the remote repository:
+
+```bash
+git push origin feature/your-feature-name
+```
+
+Then create a pull request with:
+- A descriptive title
+- Summary of changes (what and why)
+- Any relevant issue numbers
+- Screenshots for UI changes
+
+## Code review process
+
+Once you submit your pull request:
+
+1. Automated tests will run via GitHub Actions
+2. A maintainer will review your code
+3. Address any requested changes
+4. Once approved, your PR will be merged
+
+## Project structure
+
+Understanding the codebase structure will help you contribute effectively:
+
+```
+ybh-sales-platform/
+├── src/                    # Frontend source
+│   ├── components/         # React components
+│   ├── hooks/              # Custom React hooks
+│   ├── lib/                # Utilities and API client
+│   ├── pages/              # Page components
+│   ├── stores/             # Zustand stores
+│   └── styles/             # CSS and Tailwind config
+├── workers/                # Backend source
+│   └── api/
+│       ├── routes/         # API route handlers
+│       └── utils/          # Utilities (auth, response, rate limiting)
+├── public/                 # Static assets
+└── migrations/             # D1 database migrations
+```
+
+## Getting help
+
+If you need assistance:
+
+- Review the project documentation in `.claude/` directory
+- Check existing issues and pull requests
+- Reach out to the maintainers
+
+## License
+
+By contributing to Pulse, you agree that your contributions will be licensed under the same proprietary license as the project (You've Been Heard).

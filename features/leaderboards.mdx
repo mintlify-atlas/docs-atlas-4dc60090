@@ -1,0 +1,324 @@
+---
+title: Leaderboards
+description: Compete with your team on daily, weekly, and monthly rankings
+---
+
+Leaderboards create friendly competition by ranking team members based on points earned. Compete across three time periods to see who's leading the pack.
+
+## Leaderboard periods
+
+Pulse offers three leaderboard views to track performance over different timescales.
+
+### Daily leaderboard
+
+Rankings based on points earned **today** (resets at midnight):
+
+- Shows real-time standings for the current day
+- Updates automatically every 30 seconds
+- Motivates daily activity and engagement
+- Creates urgency to stay competitive throughout the day
+
+<Tip>
+Check the daily leaderboard in the morning to see who's got an early lead, then push to catch up before end of day.
+</Tip>
+
+### Weekly leaderboard
+
+Rankings based on points earned **this week** (Monday to Sunday):
+
+- Accumulates points across the full week
+- Resets every Monday morning
+- Rewards consistent daily performance
+- Shows who's maintaining momentum
+
+### Monthly leaderboard
+
+Rankings based on points earned **this month** (1st to last day):
+
+- Tracks performance across the entire month
+- Resets on the 1st of each month
+- Identifies top performers over sustained periods
+- Used for monthly awards and recognition
+
+## Leaderboard display
+
+The leaderboard page features a clean, competitive layout with medal-based rankings.
+
+### Top 3 special treatment
+
+**1st place (Gold)**
+- Gold crown icon
+- Larger card with premium styling
+- Gold glow effect around ranking card
+- Points displayed in yellow accent color
+
+**2nd place (Silver)**
+- Silver medal icon
+- Enhanced card styling
+- Silver glow effect
+
+**3rd place (Bronze)**
+- Bronze medal icon
+- Enhanced card styling
+- Bronze glow effect
+
+**4th place and below**
+- Numbered ranking (4, 5, 6, etc.)
+- Standard card styling
+
+### Ranking card details
+
+Each leaderboard entry shows:
+
+```
+[Rank Badge] [Avatar] [Name]          [Points]
+                      [Stats row]     ["points" label]
+```
+
+**Stats row includes:**
+- 🔥 Streak (if 3+ days)
+- 🎯 Targets hit count
+- 📈 Total activities logged
+
+### Your position highlight
+
+Your own ranking card is highlighted with:
+- Orange border and background tint
+- "(You)" label next to your name
+- Slightly elevated styling to stand out
+- Orange glow effect
+
+This makes it easy to spot your position when scrolling through rankings.
+
+<Note>
+If you're ranked below 20th place, your position shows in a summary card above the leaderboard so you always know where you stand.
+</Note>
+
+## Leaderboard stats
+
+At the top of the leaderboard page, summary stats show:
+
+<CardGroup cols={3}>
+  <Card title="Total participants" icon="users">
+    Number of reps who logged activities this period
+  </Card>
+  <Card title="Total points" icon="trophy">
+    Combined points earned by the entire team
+  </Card>
+  <Card title="Total targets hit" icon="target">
+    Sum of all daily targets achieved by the team
+  </Card>
+</CardGroup>
+
+These stats provide context for team-wide performance and engagement.
+
+## Real-time updates
+
+Leaderboards auto-refresh every 30 seconds to show the latest standings:
+
+- **Live competition** throughout the day
+- **No manual refresh needed** — rankings update automatically
+- **Refresh indicator** spins when fetching new data
+- **Smooth animations** when positions change
+
+This creates excitement and urgency, especially on the daily leaderboard where positions can shift multiple times per hour.
+
+## Ranking logic
+
+Leaderboard positions are determined by:
+
+### Primary sort: Total points
+
+Higher points = higher rank. Points include:
+- Base activity points
+- Bonus points from badges
+- Bonus points from challenges
+- Bonus points from goals
+
+### Tiebreaker: Alphabetical by name
+
+If two reps have identical point totals, they're sorted alphabetically by name.
+
+```typescript
+ORDER BY total_points DESC, name ASC
+```
+
+### Who appears on leaderboards
+
+Only **active sales reps** appear on leaderboards:
+- Admins are excluded (they don't compete)
+- Inactive users are excluded
+- Users must have `role = 'rep'` and `is_active = true`
+
+This ensures fair competition among the active sales team.
+
+## Leaderboard strategy
+
+### Daily leaderboard tactics
+
+**Morning momentum**
+- Log activities early to establish a lead
+- Being first motivates consistency throughout the day
+- Early points put pressure on competitors to catch up
+
+**End-of-day pushes**
+- Check standings before end of day
+- If you're close to moving up, do one more batch of activities
+- Dramatic late-day surges can swing rankings
+
+**Point explosions**
+- Time challenge completions for maximum impact
+- Stack badge unlocks with high-volume activity logs
+- Use bonus multipliers strategically
+
+### Weekly leaderboard tactics
+
+**Consistency wins**
+- Daily activity compounds over the week
+- Missing a day makes it hard to catch up
+- Maintain your streak for steady point accumulation
+
+**Mid-week surges**
+- Wednesday/Thursday are critical for building leads
+- Use challenges that align with weekly leaderboard periods
+- Plan high-volume days mid-week for momentum
+
+**Weekend strategy**
+- Many reps slow down Friday afternoon
+- Logging activities Friday-Sunday can secure top positions
+- Weekend activity is a competitive advantage
+
+### Monthly leaderboard tactics
+
+**Start strong**
+- First week sets the tone for the month
+- Early leads are psychologically powerful
+- Build momentum before competitors get into rhythm
+
+**Steady accumulation**
+- Monthly leaderboards reward consistency over bursts
+- Hit daily targets every day to stay competitive
+- Avoid multi-day gaps that hurt cumulative totals
+
+**Final week sprint**
+- Last 5 days are critical for close races
+- Check standings daily and plan activities to climb
+- Use remaining challenges and goals for bonus point boosts
+
+<Tip>
+Focus on weekly leaderboards for the best balance between short-term motivation and sustained effort.
+</Tip>
+
+## Leaderboard etiquette
+
+### Healthy competition
+
+**Do:**
+- Celebrate teammates who reach top 3
+- Use leaderboards as motivation to improve yourself
+- Share tips and strategies with the team
+- Acknowledge great performances in team chat
+
+**Don't:**
+- Trash talk or put down lower-ranked teammates
+- Log fake activities just to climb rankings
+- Obsess over leaderboards at the expense of actual sales results
+
+### Fair play
+
+- Only log activities you actually completed
+- Don't inflate quantities beyond reality
+- Remember that Pulse tracks real sales outcomes, not just points
+- Admins can audit activity logs if patterns look suspicious
+
+<Note>
+Leaderboards are designed to motivate consistent work habits. Real sales results (bookings, deals, pipeline) matter more than points.
+</Note>
+
+## Mini leaderboard widget
+
+Your dashboard includes a mini leaderboard showing:
+
+- Top 5 current daily rankings
+- Your position (if outside top 5)
+- Quick visual of today's competition
+- Click to view full leaderboard page
+
+This widget keeps competitive motivation visible without leaving your dashboard.
+
+## Leaderboard celebrations
+
+When you move into a medal position (top 3):
+
+- Celebration animation plays
+- Medal badge appears next to your name
+- Position is highlighted with premium styling
+- Achievement is visible to the whole team
+
+### End-of-period awards
+
+At the end of each period:
+
+**Daily winner**
+- Announced in team chat
+- Badge awarded for "Daily Champion"
+- Bonus points (if admin has configured)
+
+**Weekly winner**
+- Announced in team meeting
+- Featured on team dashboard
+- Special recognition badge
+
+**Monthly winner**
+- Grand prize or recognition
+- Permanent badge: "Top Rep of [Month]"
+- Often includes team-wide announcement
+
+## Leaderboard analytics
+
+Use leaderboards to analyze:
+
+### Personal performance
+- Compare your position across daily, weekly, monthly
+- Identify which time periods you perform best in
+- See if you're improving or declining in rankings
+
+### Team dynamics
+- Who are the consistent top performers
+- Who has momentum (rising through rankings)
+- Team-wide point velocity and engagement
+
+### Competitive gaps
+- Point differential between you and leader
+- Activities needed to move up one position
+- Realistic goals for climbing rankings
+
+<Accordion title="Can I hide my position from teammates?">
+  No, leaderboards are public to the entire team. This transparency creates accountability and friendly competition. If you prefer not to be ranked, discuss with your admin about adjusting your role in the system.
+</Accordion>
+
+## Best practices
+
+### Use leaderboards as motivation, not pressure
+
+- Compete with yourself first, teammates second
+- Focus on personal bests and improvement
+- Don't let rankings cause stress or anxiety
+
+### Focus on activity quality, not just volume
+
+- High points don't always mean high sales results
+- Ensure your logged activities are actually effective
+- Track real outcomes (bookings, deals) alongside points
+
+### Learn from top performers
+
+- Study what activities top-ranked reps focus on
+- Ask leaders about their daily routines and strategies
+- Adopt tactics that work for consistent performers
+
+### Celebrate team wins
+
+- Recognize when the whole team has a high-point day
+- Celebrate milestone achievements (total team points, etc.)
+- Build camaraderie around competition

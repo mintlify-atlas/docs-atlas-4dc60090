@@ -1,0 +1,318 @@
+---
+title: Authentication
+description: JWT authentication flow with HttpOnly cookies
+---
+
+The Pulse API uses JWT (JSON Web Token) authentication with secure HttpOnly cookies. Tokens are automatically included in requests by the browser.
+
+## Authentication flow
+
+Authentication uses two types of tokens:
+
+- **Access token** - Short-lived token (15 minutes) for API requests
+- **Refresh token** - Long-lived token (7 days) to obtain new access tokens
+
+Both tokens are stored as HttpOnly cookies and automatically sent with requests.
+
+## Login
+
+Authenticate with email and password to receive tokens.
+
+```bash
+curl https://api.youvebeenheard.com/api/auth/login \
+  -X POST \
+  -H "Content-Type: application/json" \
+  -d '{
+    "email": "user@youvebeenheard.com",
+    "password": "your-password"
+  }'
+```
+
+<ParamField body="email" type="string" required>
+  User's email address (case-insensitive)
+</ParamField>
+
+<ParamField body="password" type="string" required>
+  User's password (minimum 6 characters)
+</ParamField>
+
+### Response
+
+Successful login returns user data and sets authentication cookies:
+
+```json
+{
+  "success": true,
+  "data": {
+    "user": {
+      "id": "123e4567-e89b-12d3-a456-426614174000",
+      "email": "user@youvebeenheard.com",
+      "name": "John Doe",
+      "role": "rep",
+      "avatarUrl": null,
+      "currentStreak": 5,
+      "longestStreak": 12
+    }
+  }
+}
+```
+
+The response includes two `Set-Cookie` headers:
+
+```
+Set-Cookie: access_token=<JWT>; HttpOnly; Secure; SameSite=None; Path=/; Max-Age=900
+Set-Cookie: refresh_token=<JWT>; HttpOnly; Secure; SameSite=None; Path=/api/auth; Max-Age=604800
+```
+
+<ResponseField name="user" type="object" required>
+  Authenticated user information
+  
+  <ResponseField name="id" type="string" required>
+    User's unique identifier (UUID)
+  </ResponseField>
+  
+  <ResponseField name="email" type="string" required>
+    User's email address
+  </ResponseField>
+  
+  <ResponseField name="name" type="string" required>
+    User's display name
+  </ResponseField>
+  
+  <ResponseField name="role" type="string" required>
+    User role: `rep` or `admin`
+  </ResponseField>
+  
+  <ResponseField name="avatarUrl" type="string | null">
+    URL to user's avatar image
+  </ResponseField>
+  
+  <ResponseField name="currentStreak" type="number" required>
+    Current daily activity streak
+  </ResponseField>
+  
+  <ResponseField name="longestStreak" type="number" required>
+    Longest daily activity streak achieved
+  </ResponseField>
+</ResponseField>
+
+## Token refresh
+
+When the access token expires (after 15 minutes), use the refresh endpoint to obtain a new access token.
+
+```bash
+curl https://api.youvebeenheard.com/api/auth/refresh \
+  -X POST \
+  -H "Cookie: refresh_token=YOUR_REFRESH_TOKEN"
+```
+
+The refresh endpoint automatically reads the refresh token from the cookie and issues new tokens. The old refresh token is revoked and a new one is issued.
+
+### Response
+
+```json
+{
+  "success": true,
+  "data": {
+    "user": {
+      "id": "123e4567-e89b-12d3-a456-426614174000",
+      "email": "user@youvebeenheard.com",
+      "name": "John Doe",
+      "role": "rep",
+      "avatarUrl": null,
+      "currentStreak": 5,
+      "longestStreak": 12
+    }
+  }
+}
+```
+
+## Get current user
+
+Retrieve the authenticated user's information.
+
+```bash
+curl https://api.youvebeenheard.com/api/auth/me \
+  -H "Cookie: access_token=YOUR_ACCESS_TOKEN"
+```
+
+### Response
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "123e4567-e89b-12d3-a456-426614174000",
+    "email": "user@youvebeenheard.com",
+    "name": "John Doe",
+    "role": "rep",
+    "avatarUrl": null,
+    "currentStreak": 5,
+    "longestStreak": 12
+  }
+}
+```
+
+## Logout
+
+Revoke the refresh token and clear authentication cookies.
+
+```bash
+curl https://api.youvebeenheard.com/api/auth/logout \
+  -X POST \
+  -H "Cookie: refresh_token=YOUR_REFRESH_TOKEN"
+```
+
+### Response
+
+```json
+{
+  "success": true,
+  "data": {
+    "message": "Logged out successfully"
+  }
+}
+```
+
+The response clears both authentication cookies by setting `Max-Age=0`.
+
+## Change password
+
+Change the authenticated user's password.
+
+```bash
+curl https://api.youvebeenheard.com/api/auth/change-password \
+  -X POST \
+  -H "Content-Type: application/json" \
+  -H "Cookie: access_token=YOUR_ACCESS_TOKEN" \
+  -d '{
+    "currentPassword": "old-password",
+    "newPassword": "new-password"
+  }'
+```
+
+<ParamField body="currentPassword" type="string" required>
+  User's current password for verification
+</ParamField>
+
+<ParamField body="newPassword" type="string" required>
+  New password (minimum 6 characters)
+</ParamField>
+
+### Response
+
+```json
+{
+  "success": true,
+  "data": {
+    "message": "Password changed successfully"
+  }
+}
+```
+
+## Magic link authentication
+
+Users can also authenticate via email magic links instead of passwords.
+
+### Request login link
+
+```bash
+curl https://api.youvebeenheard.com/api/auth/login-link \
+  -X POST \
+  -H "Content-Type: application/json" \
+  -d '{
+    "email": "user@youvebeenheard.com"
+  }'
+```
+
+<ParamField body="email" type="string" required>
+  User's email address
+</ParamField>
+
+The API sends an email with a login link valid for 15 minutes. Rate limited to 1 request per minute per email.
+
+### Verify login link
+
+```bash
+curl https://api.youvebeenheard.com/api/auth/login-link/verify \
+  -X POST \
+  -H "Content-Type: application/json" \
+  -d '{
+    "token": "<token-from-email>"
+  }'
+```
+
+<ParamField body="token" type="string" required>
+  Token from the login link URL
+</ParamField>
+
+Successful verification returns the same response as login and sets authentication cookies.
+
+## Password reset
+
+Users can reset their password via email.
+
+### Request password reset
+
+```bash
+curl https://api.youvebeenheard.com/api/auth/forgot-password \
+  -X POST \
+  -H "Content-Type: application/json" \
+  -d '{
+    "email": "user@youvebeenheard.com"
+  }'
+```
+
+Sends a password reset email with a link valid for 60 minutes. Rate limited to 1 request per 5 minutes per email.
+
+### Reset password with token
+
+```bash
+curl https://api.youvebeenheard.com/api/auth/reset-password \
+  -X POST \
+  -H "Content-Type: application/json" \
+  -d '{
+    "token": "<token-from-email>",
+    "password": "new-password"
+  }'
+```
+
+<ParamField body="token" type="string" required>
+  Token from the password reset email
+</ParamField>
+
+<ParamField body="password" type="string" required>
+  New password (minimum 6 characters)
+</ParamField>
+
+Successful password reset automatically logs the user in and returns authentication cookies.
+
+## Token details
+
+### Access token
+
+- **Expiry**: 15 minutes
+- **Cookie name**: `access_token`
+- **Cookie path**: `/`
+- **Algorithm**: HS256 (HMAC-SHA256)
+- **Payload**: `{ userId, email, role, iat, exp }`
+
+### Refresh token
+
+- **Expiry**: 7 days
+- **Cookie name**: `refresh_token`
+- **Cookie path**: `/api/auth`
+- **Algorithm**: HS256 (HMAC-SHA256)
+- **Payload**: `{ userId, tokenId, iat, exp }`
+- **Storage**: Token hash stored in `refresh_tokens` table
+
+### Cookie attributes
+
+**Production**:
+- `HttpOnly` - Prevents JavaScript access
+- `Secure` - HTTPS only
+- `SameSite=None` - Allows cross-origin requests
+
+**Development**:
+- `HttpOnly` - Prevents JavaScript access
+- `SameSite=Lax` - Same-site only (localhost)

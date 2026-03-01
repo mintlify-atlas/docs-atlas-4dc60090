@@ -1,0 +1,297 @@
+---
+title: Database migrations
+description: Run and manage Cloudflare D1 database migrations for Pulse
+---
+
+Pulse uses Cloudflare D1, an edge-native SQL database built on SQLite. Database schema changes are managed through migration files that must be applied in sequential order.
+
+## Migration files
+
+Migrations are SQL files stored in the `migrations/` directory:
+
+```
+migrations/
+├── 0001_init.sql
+├── 0002_seed_user.sql
+├── 0003_cleanup_test_data.sql
+├── 0004_personal_goals.sql
+└── ...
+```
+
+Each migration is numbered sequentially and must be applied in order.
+
+## Database configuration
+
+The D1 database is configured in `wrangler.toml`:
+
+```toml wrangler.toml
+[[d1_databases]]
+binding = "DB"
+database_name = "pulse_db"
+database_id = "0b338572-6072-400b-8d54-5a21235421c9"
+```
+
+- **binding**: The variable name used in Worker code to access the database
+- **database_name**: Human-readable database name
+- **database_id**: Unique identifier in Cloudflare
+
+## Running migrations
+
+<Warning>
+Always apply migrations in numerical order. Skipping migrations will cause schema inconsistencies.
+</Warning>
+
+### Local migrations
+
+Apply migrations to your local D1 instance:
+
+```bash
+npm run db:migrate:local
+```
+
+This runs:
+
+```bash
+wrangler d1 execute pulse_db --local --file=./migrations/0001_init.sql
+```
+
+The `--local` flag uses a local SQLite file instead of the remote database.
+
+### Production migrations
+
+Apply migrations to the production D1 database:
+
+```bash
+npm run db:migrate:prod
+```
+
+This runs:
+
+```bash
+wrangler d1 execute pulse_db --file=./migrations/0001_init.sql
+```
+
+Without `--local`, Wrangler uses the remote database specified in `wrangler.toml`.
+
+### Applying multiple migrations
+
+To apply all migrations in sequence:
+
+<Steps>
+  <Step title="List migration files">
+    ```bash
+    ls migrations/ | sort
+    ```
+    
+    Verify migrations are numbered sequentially.
+  </Step>
+  
+  <Step title="Apply each migration">
+    Run migrations one at a time in order:
+    
+    ```bash
+    wrangler d1 execute pulse_db --remote --file=./migrations/0001_init.sql
+    wrangler d1 execute pulse_db --remote --file=./migrations/0002_seed_user.sql
+    wrangler d1 execute pulse_db --remote --file=./migrations/0003_cleanup_test_data.sql
+    # Continue for all migrations...
+    ```
+  </Step>
+  
+  <Step title="Verify schema">
+    Check that tables were created:
+    
+    ```bash
+    wrangler d1 execute pulse_db --remote --command="SELECT name FROM sqlite_master WHERE type='table'"
+    ```
+  </Step>
+</Steps>
+
+<Info>
+Pulse currently has 43 migrations. New deployments should apply all migrations in sequence.
+</Info>
+
+## Migration commands
+
+<CodeGroup>
+```bash Local environment
+wrangler d1 execute pulse_db --local --file=./migrations/0001_init.sql
+```
+
+```bash Production environment
+wrangler d1 execute pulse_db --remote --file=./migrations/0001_init.sql
+```
+
+```bash Run SQL command directly
+wrangler d1 execute pulse_db --remote --command="SELECT COUNT(*) FROM users"
+```
+
+```bash npm scripts
+npm run db:migrate:local   # Local
+npm run db:migrate:prod    # Production
+```
+</CodeGroup>
+
+## Creating a new migration
+
+When adding new schema changes:
+
+<Steps>
+  <Step title="Create a new migration file">
+    Follow the naming convention:
+    
+    ```bash
+    touch migrations/0044_add_new_feature.sql
+    ```
+    
+    Use the next sequential number (current latest is 0043).
+  </Step>
+  
+  <Step title="Write SQL statements">
+    Add your schema changes:
+    
+    ```sql migrations/0044_add_new_feature.sql
+    -- Add new column to users table
+    ALTER TABLE users ADD COLUMN timezone TEXT DEFAULT 'UTC';
+    
+    -- Create index for performance
+    CREATE INDEX idx_users_timezone ON users(timezone);
+    ```
+  </Step>
+  
+  <Step title="Test locally first">
+    ```bash
+    wrangler d1 execute pulse_db --local --file=./migrations/0044_add_new_feature.sql
+    ```
+    
+    Verify the migration works without errors.
+  </Step>
+  
+  <Step title="Apply to production">
+    After testing:
+    
+    ```bash
+    wrangler d1 execute pulse_db --remote --file=./migrations/0044_add_new_feature.sql
+    ```
+  </Step>
+</Steps>
+
+<Warning>
+D1 migrations are not automatically tracked. You must manually record which migrations have been applied to each environment.
+</Warning>
+
+## Inspecting the database
+
+### List all tables
+
+```bash
+wrangler d1 execute pulse_db --remote --command="SELECT name FROM sqlite_master WHERE type='table'"
+```
+
+### View table schema
+
+```bash
+wrangler d1 execute pulse_db --remote --command="PRAGMA table_info(users)"
+```
+
+### Query data
+
+```bash
+wrangler d1 execute pulse_db --remote --command="SELECT id, email, role FROM users LIMIT 5"
+```
+
+### Count records
+
+```bash
+wrangler d1 execute pulse_db --remote --command="SELECT COUNT(*) as total FROM activities"
+```
+
+## Database backups
+
+Cloudflare D1 provides automatic backups:
+
+- **Point-in-time recovery**: Restore to any point in the last 30 days
+- **Automatic snapshots**: Daily backups retained for 30 days
+
+Access backups through the Cloudflare dashboard:
+
+1. Go to **Workers & Pages** → **D1**
+2. Select **pulse_db**
+3. Click the **Backups** tab
+
+## Migration best practices
+
+### Use transactions
+
+Wrap related changes in transactions:
+
+```sql
+BEGIN TRANSACTION;
+
+ALTER TABLE users ADD COLUMN verified BOOLEAN DEFAULT 0;
+UPDATE users SET verified = 1 WHERE email LIKE '%@youvebeenheard.com';
+
+COMMIT;
+```
+
+### Make migrations reversible
+
+Document rollback steps in comments:
+
+```sql
+-- Migration: Add email verification
+-- Rollback: ALTER TABLE users DROP COLUMN verified;
+
+ALTER TABLE users ADD COLUMN verified BOOLEAN DEFAULT 0;
+```
+
+### Test migrations locally
+
+Always test against a local database before applying to production:
+
+```bash
+wrangler d1 execute pulse_db --local --file=./migrations/0044_new_feature.sql
+```
+
+### Avoid destructive changes
+
+Prefer additive changes over destructive ones:
+
+- Add columns instead of modifying them
+- Create new tables instead of restructuring existing ones
+- Use soft deletes (`deleted_at`) instead of `DROP TABLE`
+
+## Troubleshooting
+
+### Migration fails with syntax error
+
+If a migration fails:
+
+1. Check SQL syntax is valid SQLite
+2. Test the SQL in a local SQLite database
+3. Verify column/table names are correct
+
+### Duplicate column error
+
+If you see "duplicate column name":
+
+1. The migration was already applied
+2. Check which migrations have run:
+   ```bash
+   wrangler d1 execute pulse_db --remote --command="PRAGMA table_info(users)"
+   ```
+3. Skip to the next migration
+
+### Database locked error
+
+D1 uses strong consistency, which can cause locks:
+
+1. Wait a few seconds and retry
+2. Ensure no other migrations are running
+3. Check for long-running queries
+
+### Migration applied to wrong environment
+
+If you accidentally apply a migration to the wrong environment:
+
+1. **Local → Production**: No action needed, re-apply locally
+2. **Production → Local**: May need to manually revert or restore from backup

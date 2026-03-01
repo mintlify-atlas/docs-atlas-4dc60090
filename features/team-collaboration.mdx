@@ -1,0 +1,361 @@
+---
+title: Team collaboration
+description: See real-time team activity, track collective progress, and stay connected
+---
+
+The Team page provides a real-time view of what everyone on your sales team is doing right now. See who's active, what activities are being logged, and how the team is performing collectively.
+
+## Team dashboard overview
+
+The Team page is divided into three main sections:
+
+1. **Team stats header** — High-level metrics for the day, week, and month
+2. **Team grid** — Visual cards showing each rep's current status
+3. **Live activity feed** — Real-time stream of activities as they're logged
+
+## Team stats header
+
+At the top of the Team page, summary stats show collective team performance:
+
+### Today's stats
+
+<CardGroup cols={2}>
+  <Card title="Total points" icon="trophy">
+    Combined points earned by all reps today
+  </Card>
+  <Card title="Total activities" icon="chart-line">
+    Total number of activities logged today
+  </Card>
+  <Card title="Active reps" icon="users">
+    Number of reps who logged activities today (out of total team size)
+  </Card>
+  <Card title="Average points" icon="signal">
+    Mean points per active rep today
+  </Card>
+</CardGroup>
+
+### This week's stats
+
+- **Total points** — Cumulative team points since Monday
+- **Total activities** — Cumulative activities logged this week
+- **Avg points/day** — Daily average for the week
+- **Top performer** — Name and points of the weekly leader
+
+### This month's stats
+
+- **Total points** — Cumulative team points since the 1st
+- **Total activities** — Cumulative activities logged this month
+- **Avg points/day** — Daily average for the month
+- **Top performer** — Name and points of the monthly leader
+
+### Comparison metrics
+
+- **vs Yesterday** — Percentage change from yesterday's total
+- **vs Last Week** — Percentage change from last week's total
+
+These comparisons help you see if the team is accelerating or slowing down.
+
+<Tip>
+If "vs Yesterday" is negative, rally the team in your chat channel to boost activity for the day.
+</Tip>
+
+## Team grid
+
+The team grid shows a card for each active sales rep on your team.
+
+### Rep card layout
+
+Each card displays:
+
+```
+[Avatar] [Name]
+         [Current Streak: X days 🔥]
+
+[Today's Points: XXX]
+[Today's Activities: XX]
+
+[Targets Hit: X/6]
+[Progress bars for each target]
+
+[Last activity: X minutes ago]
+[Active indicator (green dot if active)]
+```
+
+### Active indicators
+
+Reps are marked as "active" if they logged an activity in the last 5 minutes:
+
+- **Green dot** next to their name
+- **"Active now"** label
+- Card highlighted with subtle green glow
+
+This lets you see who's currently working and who might need a nudge.
+
+### Sorting logic
+
+Rep cards are sorted by:
+
+1. **Active reps first** (logged activity in last 5 min)
+2. **Then by last activity time** (most recent first)
+3. **Then by today's points** (highest first)
+4. **Then alphabetically** (if no activity today)
+
+This ensures the most engaged reps appear at the top.
+
+### Target progress bars
+
+Each rep card shows mini progress bars for daily targets:
+
+- **Gray:** 0-49% of target
+- **Orange:** 50-99% of target
+- **Green:** 100%+ of target (hit)
+
+<Note>
+Target progress bars update in real-time as activities are logged, so you can watch teammates progress throughout the day.
+</Note>
+
+## Live activity feed
+
+The right sidebar shows a scrolling feed of activities as they're logged across the team.
+
+### Activity feed items
+
+Each feed item shows:
+
+```
+[User Avatar] [User Name]
+logged [Activity Icon] [Quantity]x [Activity Name]
+[Points earned] • [Time ago]
+```
+
+**Example:**
+```
+Sarah Thompson
+logged 💬 10x LinkedIn Sent
+20 points • 2 minutes ago
+```
+
+### Real-time updates
+
+The activity feed:
+
+- **Auto-refreshes** every 10 seconds
+- **Animates new items** sliding in at the top
+- **Shows last 20 activities** (scroll for more)
+- **Includes all team members** (not just you)
+
+### Infinite scroll
+
+Scroll down in the feed to load older activities:
+
+- Fetch 20 more activities automatically
+- No manual "Load More" button needed
+- Scroll to explore the full day's activity history
+
+<Tip>
+Keep the Team page open in a second monitor to see live activity throughout the day. It creates a sense of collective momentum.
+</Tip>
+
+## Team export
+
+Export team activity data for reporting and analysis.
+
+### Export dialog
+
+Click the **Export** button to open the export modal:
+
+1. **Select date range** — Choose start and end dates
+2. **Use presets** — Quick buttons for "Today," "Last 7 Days," "Last 30 Days"
+3. **Download CSV** — Click to download the data file
+
+### Export file format
+
+The CSV includes columns:
+
+- Date
+- User Name
+- User Email
+- Activity Type
+- Category (linkedin, email, podcast, consulting)
+- Quantity
+- Base Points
+- Bonus Points
+- Total Points
+- Logged At (timestamp)
+- Notes
+
+### Use cases for exports
+
+**Sales reporting**
+- Weekly activity summaries for leadership
+- Monthly performance reviews
+- Pipeline velocity analysis
+
+**Team coaching**
+- Identify reps who need more support
+- Analyze activity patterns and gaps
+- Compare actual vs. target activity levels
+
+**Compensation and bonuses**
+- Verify activity volumes for commission calculations
+- Award bonuses based on performance tiers
+- Track activities tied to KPIs
+
+<Note>
+Exports include all team members' activities. If you need to export just your own activities, use the History page export feature instead.
+</Note>
+
+## Team communication
+
+The Team page integrates with your team communication channels.
+
+### Sales channel link
+
+A quick-access button at the top opens your team's Zoom Sales Channel:
+
+- One-click access to team chat
+- Discuss strategies and share wins
+- Coordinate team challenges and competitions
+
+### Activity-based communication
+
+Use the activity feed to:
+
+**Celebrate wins**
+- See when teammates log big activities (deals closed, high acceptance rates)
+- Jump into chat to congratulate them
+- Build team morale around shared successes
+
+**Coordinate efforts**
+- Notice when multiple reps are active on the same activity type
+- Sync up on messaging or campaigns in real-time
+- Share templates or strategies that are working
+
+**Friendly accountability**
+- Notice when reps are inactive for extended periods
+- Send friendly reminders to stay engaged
+- Use public visibility as motivation to stay active
+
+<Tip>
+Create a team ritual of checking the Team page together during morning standup to set daily intentions.
+</Tip>
+
+## Team challenges and competitions
+
+The Team page makes team-wide challenges more engaging.
+
+### Daily team goals
+
+Admins can set team-wide daily point goals:
+
+- Goal appears at the top of the Team page
+- Team progress bar fills as points accumulate
+- Celebration when the team hits the goal
+
+### Team vs. team competitions
+
+If your organization has multiple sales teams:
+
+- Compare your team's stats to other teams
+- Leaderboard of teams (not just individuals)
+- Weekly winner gets recognition and prizes
+
+### Collaborative challenges
+
+Some challenges require team collaboration:
+
+- **Team total** — Entire team must combine to hit a point threshold
+- **Participation rate** — 100% of reps must be active for bonus
+- **Collective target** — Every rep must hit a specific activity target
+
+<Accordion title="Can I hide my activity from teammates?">
+  No, the Team page is designed for full transparency and accountability. All activities logged by team members appear on the live feed and in team stats. This creates a culture of visibility and shared responsibility.
+</Accordion>
+
+## Using the Team page effectively
+
+### Check in regularly
+
+**Morning (9-10 AM)**
+- See who's already active
+- Review yesterday's comparison stats
+- Set a personal goal to be in the top 3 most active today
+
+**Mid-day (12-1 PM)**
+- Check if you're keeping pace with teammates
+- See if anyone needs encouragement or support
+- Adjust your afternoon plan based on team momentum
+
+**End of day (4-5 PM)**
+- Review final standings for the day
+- Celebrate team wins in chat
+- Plan for tomorrow based on what worked today
+
+### Team accountability
+
+Use the Team page to:
+
+**Identify top performers**
+- Study their activity patterns
+- Ask them for tips and strategies
+- Model their consistent behavior
+
+**Support struggling reps**
+- Notice who has low activity counts
+- Reach out privately to offer help
+- Share resources or scripts that work
+
+**Build team culture**
+- Publicly celebrate milestones in chat
+- Create friendly competitions based on the feed
+- Use team stats to build collective pride
+
+### Manager/admin view
+
+If you're a team manager:
+
+**Daily check-ins**
+- Review who's active and who's not
+- Reach out to inactive reps before 11 AM
+- Identify patterns (same reps inactive multiple days)
+
+**Performance coaching**
+- Use activity data to have data-driven coaching conversations
+- Celebrate improvements in consistency
+- Set clear expectations based on team averages
+
+**Resource allocation**
+- See which activity types are underutilized
+- Identify training gaps (e.g., low email activity across team)
+- Adjust team strategy based on collective data
+
+<Tip>
+Managers: Pin the Team page on a monitor visible to the entire team. Public visibility drives accountability and creates a sense of collective effort.
+</Tip>
+
+## Best practices
+
+### Foster healthy competition
+
+- Use team stats to create friendly races
+- Celebrate individual wins publicly
+- Avoid negative comparisons or shaming
+- Focus on improvement, not just raw numbers
+
+### Leverage social proof
+
+- When activity feed is busy, more reps feel motivated to log
+- High team point totals create upward pressure
+- Visible streaks encourage others to maintain theirs
+
+### Build team rituals
+
+- Daily standup reviewing yesterday's Team page stats
+- Friday celebration of top 3 weekly performers
+- Monthly awards ceremony for top team contributors
+
+### Balance transparency with empathy
+
+- Public data is motivating but can be stressful
+- Check in privately with consistently low-activity reps
+- Use team visibility to support, not shame

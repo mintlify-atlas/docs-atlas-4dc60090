@@ -1,0 +1,320 @@
+---
+title: Gamification
+description: Stay motivated with streaks, targets, bonuses, and achievement systems
+---
+
+Pulse turns daily sales work into an engaging game where consistent effort is rewarded. The gamification system includes streaks, targets, badges, and challenges designed to keep you motivated and accountable.
+
+## Streaks
+
+Your streak represents consecutive days you've logged at least one activity in Pulse.
+
+### How streaks work
+
+- **Start a streak:** Log any activity to begin day 1
+- **Maintain your streak:** Log at least one activity every calendar day
+- **Break your streak:** Miss a full day without logging any activities
+- **Streak resets:** After breaking a streak, your counter starts over at day 1
+
+<Note>
+Streaks are calculated based on consecutive calendar days, not 24-hour periods. Logging at 11:59 PM and then at 12:01 AM counts as two consecutive days.
+</Note>
+
+### Streak display
+
+Your current streak appears:
+- On your dashboard in the Points Summary card
+- Next to your name on the leaderboard
+- In your profile when teammates view your stats
+- With a fire icon (🔥) when you have 3+ day streaks
+
+### Longest streak
+
+Pulse tracks both your current streak and your all-time longest streak:
+
+```typescript
+{
+  currentStreak: 12,  // Active now
+  longestStreak: 28   // Your personal record
+}
+```
+
+This lets you see how you're performing compared to your best run.
+
+### Streak benefits
+
+**Motivation and accountability**
+- Visual indicator of consistency
+- Psychological incentive to maintain daily habits
+- Friendly competition with teammates
+
+**Badge unlocks**
+- 7-day streak badge
+- 30-day streak badge
+- 60-day streak badge
+- 100-day streak badge
+
+**Leaderboard visibility**
+- High-streak reps get fire badges on leaderboards
+- Shows dedication and consistency to the team
+
+<Tip>
+Set a daily reminder to log at least one activity before end of day. Even logging a single LinkedIn message keeps your streak alive.
+</Tip>
+
+## Daily targets
+
+Each activity type has a recommended daily target that guides your daily work volume.
+
+### Target system
+
+Targets are pre-configured per activity type:
+
+<CardGroup cols={2}>
+  <Card title="LinkedIn Sent" icon="linkedin">
+    **50 messages/day** — Primary outreach volume
+  </Card>
+  <Card title="LinkedIn Accepted" icon="check">
+    **10 acceptances/day** — Connection conversions
+  </Card>
+  <Card title="Podcast Invite" icon="microphone">
+    **10 invites/day** — Guest pipeline building
+  </Card>
+  <Card title="Email Sent" icon="envelope">
+    **25 emails/day** — Follow-up sequences
+  </Card>
+</CardGroup>
+
+### Target progress
+
+The dashboard shows your progress toward each target:
+- **Progress bar** fills as you log activities
+- **Percentage indicator** shows completion (e.g., "80% of target")
+- **Color changes** from gray → orange → green as you approach and hit targets
+- **Check mark appears** when target is reached
+
+### Targets hit count
+
+Your daily summary tracks:
+
+```
+Targets Hit: 3/6
+```
+
+This means you hit 3 out of 6 possible daily targets. This count:
+- Appears on the dashboard Points Summary
+- Shows on leaderboards next to your name
+- Contributes to target-based badges
+
+<Accordion title="Can I customize my daily targets?">
+  Daily targets are system-wide defaults set by your admin. Personal goals let you set custom weekly targets for specific activities that matter most to your role.
+</Accordion>
+
+## Challenges
+
+Challenges are time-limited missions that push you to hit specific activity volumes within a deadline.
+
+### Challenge types
+
+**Weekly auto-challenges**
+- Generated automatically every Monday
+- Focus on 2-3 core activities
+- Target is typically 80% of the weekly target
+- Award 25 bonus points on completion
+
+**Admin challenges**
+- Created manually by team admins
+- Can be weekly, monthly, or special duration
+- Custom targets and bonus point amounts
+- Often themed around team goals or campaigns
+
+### Challenge structure
+
+Each challenge includes:
+
+```typescript
+{
+  name: "Weekly LinkedIn Challenge",
+  description: "Log 200 LinkedIn messages this week",
+  activityType: "linkedin_sent",
+  targetQuantity: 200,
+  bonusPoints: 25,
+  startDate: "2026-03-01",
+  endDate: "2026-03-07"
+}
+```
+
+### Tracking progress
+
+The Challenges page shows:
+- **All active challenges** with progress bars
+- **Current vs. target quantities** (e.g., 145/200)
+- **Days remaining** until deadline
+- **Bonus points** you'll earn on completion
+- **Completion status** with celebration animations
+
+### Completing challenges
+
+When you complete a challenge:
+1. Progress bar fills to 100%
+2. Challenge card shows "Completed" badge
+3. Bonus points are immediately awarded
+4. Celebration animation plays
+5. Completion is logged in your challenge history
+
+<Note>
+You can complete multiple challenges simultaneously. Each completed challenge awards its full bonus independently.
+</Note>
+
+### Challenge history
+
+View past challenges on the Challenges History page:
+- See all challenges you participated in
+- Check which ones you completed
+- Review bonus points earned
+- Compare performance across different challenge types
+
+## Badges
+
+Badges are permanent achievements awarded for reaching specific milestones.
+
+### Badge categories
+
+**Activity badges**
+- First 100 LinkedIn messages
+- First 50 podcast invites
+- First 10 deals closed
+
+**Points badges**
+- 1,000 total points
+- 5,000 total points
+- 10,000 total points
+
+**Streak badges**
+- 7-day streak
+- 30-day streak
+- 60-day streak
+- 100-day streak
+
+**Special badges**
+- First activity logged
+- First day all targets hit
+- Top performer of the month
+
+### Earning badges
+
+Badges are checked automatically after every activity you log:
+
+1. You log an activity
+2. System checks all badge conditions
+3. If you qualify for new badges, they're instantly awarded
+4. Badge unlock animation plays
+5. Bonus points are added to your total
+
+### Badge bonuses
+
+Each badge awards bonus points:
+- **Small badges:** 10 points
+- **Medium badges:** 25 points
+- **Large badges:** 50 points
+
+These bonuses are one-time awards that stack with your activity points.
+
+### Badge display
+
+Your earned badges appear:
+- On the Badges page (full collection view)
+- In your profile sidebar
+- On team leaderboards (badge count)
+- In activity feed when newly earned
+
+### Badge progress
+
+The Badges page shows:
+- **Locked badges** (not yet earned) in grayscale
+- **Progress bars** showing how close you are to earning each badge
+- **Current values** (e.g., "75/100 LinkedIn messages sent")
+- **Earned badges** in full color with unlock date
+
+<Tip>
+Focus on badges that are close to completion for quick wins and motivation boosts.
+</Tip>
+
+## Personal goals
+
+Goals let you set custom weekly targets for specific activities that align with your role.
+
+### Creating goals
+
+1. Go to the Goals page
+2. Click **Set New Goal**
+3. Choose an activity type
+4. Set your target quantity for the week
+5. Click **Save Goal**
+
+### Goal tracking
+
+The Goals widget on your dashboard shows:
+- Current progress toward each goal
+- Percentage complete
+- Days remaining in the week
+- Bonus points you'll earn on completion
+
+### Goal completion
+
+When you complete a goal:
+- Goal card updates to "Completed" status
+- Bonus points are awarded
+- Goal automatically carries over to next week (if active)
+
+### Weekly reset
+
+Goals reset every Monday:
+- Progress resets to 0
+- Target remains the same (unless you change it)
+- New week begins with fresh progress tracking
+
+<Note>
+Goals are personal and don't appear on leaderboards. They're designed to help you focus on activities that matter most to your success.
+</Note>
+
+## Bonus stacking
+
+Bonus points from different sources stack together:
+
+**Example scenario:**
+You log 10 LinkedIn messages that:
+1. Complete a weekly challenge → +25 bonus points
+2. Unlock your "100 LinkedIn messages" badge → +25 bonus points
+3. Complete your personal goal → +20 bonus points
+
+**Total earned:**
+- Base points: 10 × 2 = 20 points
+- Bonus points: 25 + 25 + 20 = 70 points
+- **Grand total: 90 points** from one activity log
+
+<Tip>
+Plan your week to align challenge completion, badge unlocks, and goal completion for maximum point explosions.
+</Tip>
+
+## Best practices
+
+### Build consistent daily habits
+- Log at least one activity every day to maintain streaks
+- Aim to hit 3-4 core daily targets
+- Review your progress mid-day to stay on track
+
+### Focus on high-value challenges
+- Prioritize challenges with high bonus points
+- Complete challenges early in the period for momentum
+- Stack challenge activities with personal goals
+
+### Chase strategic badges
+- Review badges you're close to unlocking
+- Plan activities to trigger multiple badge unlocks
+- Celebrate with your team when you earn special badges
+
+### Use goals for accountability
+- Set realistic but challenging weekly goals
+- Adjust targets based on past performance
+- Review goal completion rate monthly to refine targets

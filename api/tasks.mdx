@@ -1,0 +1,468 @@
+---
+title: Tasks
+description: Endpoints for managing kanban board tasks
+---
+
+Tasks are tracked on a kanban board for project management.
+
+## Authentication
+
+Task endpoints support two authentication methods:
+
+1. **User authentication** (JWT cookies) - Admin users can read/write
+2. **API key authentication** (X-Api-Key header) - For automation tools
+
+Read-only endpoints (GET) are public. Write endpoints require admin or API key.
+
+## Get tasks
+
+Retrieve tasks for the kanban board.
+
+```bash GET /api/tasks
+curl https://api.youvebeenheard.com/api/tasks?status=in_progress&owner=Greg
+```
+
+**Authentication:** None required
+
+<ParamField query="status" type="string">
+  Filter by status (`backlog`, `to_do`, `in_progress`, `blocked`, `in_review`, `done`)
+</ParamField>
+
+<ParamField query="owner" type="string">
+  Filter by owner (`Greg`, `Phil`, `Zuber`)
+</ParamField>
+
+<ParamField query="tag" type="string">
+  Filter by tag
+</ParamField>
+
+<ResponseField name="tasks" type="array">
+  Array of task objects
+  <ResponseField name="id" type="string">
+    Task ID
+  </ResponseField>
+  <ResponseField name="title" type="string">
+    Task title
+  </ResponseField>
+  <ResponseField name="description" type="string">
+    Task description
+  </ResponseField>
+  <ResponseField name="owner" type="string">
+    Task owner
+  </ResponseField>
+  <ResponseField name="priority" type="string">
+    Priority (`high`, `medium`, `low`)
+  </ResponseField>
+  <ResponseField name="status" type="string">
+    Current status
+  </ResponseField>
+  <ResponseField name="sortOrder" type="number">
+    Sort order
+  </ResponseField>
+  <ResponseField name="waitingOn" type="string">
+    Blocked by person
+  </ResponseField>
+  <ResponseField name="dueDate" type="string">
+    Due date (YYYY-MM-DD)
+  </ResponseField>
+  <ResponseField name="tags" type="array">
+    Task tags
+  </ResponseField>
+  <ResponseField name="notes" type="string">
+    Task notes
+  </ResponseField>
+  <ResponseField name="isCurrentSprint" type="boolean">
+    In current sprint
+  </ResponseField>
+  <ResponseField name="completedAt" type="string">
+    Completion timestamp
+  </ResponseField>
+</ResponseField>
+<ResponseField name="total" type="number">
+  Total tasks
+</ResponseField>
+
+### Error codes
+
+- `INVALID_INPUT` - Invalid filter parameters
+- `DB_ERROR` - Database error
+
+## Get sprint tasks
+
+Retrieve tasks in the current sprint.
+
+```bash GET /api/tasks/sprint
+curl https://api.youvebeenheard.com/api/tasks/sprint?owner=Greg
+```
+
+**Authentication:** None required
+
+Returns the same structure as `/api/tasks`, filtered for current sprint.
+
+## Get completed tasks
+
+Retrieve tasks completed in a specific week.
+
+```bash GET /api/tasks/completed?weekStart=2024-01-01
+curl https://api.youvebeenheard.com/api/tasks/completed?weekStart=2024-01-01
+```
+
+**Authentication:** None required
+
+<ParamField query="weekStart" type="string" required>
+  Week start date (YYYY-MM-DD, Monday)
+</ParamField>
+
+<ParamField query="owner" type="string">
+  Filter by owner
+</ParamField>
+
+<ParamField query="tag" type="string">
+  Filter by tag
+</ParamField>
+
+<ResponseField name="tasks" type="array">
+  Array of completed tasks
+</ResponseField>
+<ResponseField name="total" type="number">
+  Total completed
+</ResponseField>
+<ResponseField name="weekStart" type="string">
+  Week start date
+</ResponseField>
+<ResponseField name="weekEnd" type="string">
+  Week end date
+</ResponseField>
+
+### Error codes
+
+- `INVALID_INPUT` - weekStart required and must be YYYY-MM-DD format
+- `DB_ERROR` - Database error
+
+## Create task
+
+Create a new task.
+
+```bash POST /api/tasks
+curl -X POST https://api.youvebeenheard.com/api/tasks \
+  -H "X-Api-Key: your_api_key" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "title": "Implement new feature",
+    "owner": "Greg",
+    "priority": "high",
+    "status": "to_do",
+    "tags": ["backend", "api"]
+  }'
+```
+
+**Authentication:** Admin or API key required
+
+<ParamField body="title" type="string" required>
+  Task title
+</ParamField>
+
+<ParamField body="owner" type="string" required>
+  Task owner (`Greg`, `Phil`, or `Zuber`)
+</ParamField>
+
+<ParamField body="priority" type="string" required>
+  Priority (`high`, `medium`, or `low`)
+</ParamField>
+
+<ParamField body="status" type="string" required>
+  Status (`backlog`, `to_do`, `in_progress`, `blocked`, `in_review`, `done`)
+</ParamField>
+
+<ParamField body="description" type="string">
+  Task description
+</ParamField>
+
+<ParamField body="sortOrder" type="number">
+  Sort order (default: 0)
+</ParamField>
+
+<ParamField body="waitingOn" type="string">
+  Blocked by person
+</ParamField>
+
+<ParamField body="dueDate" type="string">
+  Due date (YYYY-MM-DD)
+</ParamField>
+
+<ParamField body="tags" type="array">
+  Task tags
+</ParamField>
+
+<ParamField body="notes" type="string">
+  Task notes
+</ParamField>
+
+<ParamField body="isCurrentSprint" type="boolean">
+  Include in current sprint
+</ParamField>
+
+<ResponseField name="task" type="object">
+  Created task object
+</ResponseField>
+
+### Error codes
+
+- `UNAUTHORIZED` - Admin or API key required
+- `INVALID_INPUT` - Missing or invalid parameters
+- `DB_ERROR` - Database error
+
+## Update task
+
+Update an existing task.
+
+```bash PATCH /api/tasks/:id
+curl -X PATCH https://api.youvebeenheard.com/api/tasks/abc123 \
+  -H "X-Api-Key: your_api_key" \
+  -H "Content-Type: application/json" \
+  -d '{"status": "done"}'
+```
+
+**Authentication:** Admin or API key required
+
+Accepts the same fields as create (all optional).
+
+<ResponseField name="task" type="object">
+  Updated task object
+</ResponseField>
+
+### Error codes
+
+- `UNAUTHORIZED` - Admin or API key required
+- `NOT_FOUND` - Task not found
+- `INVALID_INPUT` - Invalid parameters
+- `DB_ERROR` - Database error
+
+## Reorder tasks
+
+Update sort order for multiple tasks.
+
+```bash PATCH /api/tasks/reorder
+curl -X PATCH https://api.youvebeenheard.com/api/tasks/reorder \
+  -H "X-Api-Key: your_api_key" \
+  -H "Content-Type: application/json" \
+  -d '[{"id": "abc123", "sortOrder": 0}, {"id": "def456", "sortOrder": 1}]'
+```
+
+**Authentication:** Admin or API key required
+
+<ParamField body="[].id" type="string" required>
+  Task ID
+</ParamField>
+
+<ParamField body="[].sortOrder" type="number" required>
+  New sort order (non-negative integer)
+</ParamField>
+
+<ResponseField name="updated" type="number">
+  Number of tasks updated
+</ResponseField>
+<ResponseField name="tasks" type="array">
+  Updated task objects
+</ResponseField>
+<ResponseField name="errors" type="array">
+  Array of error messages
+</ResponseField>
+
+### Error codes
+
+- `UNAUTHORIZED` - Admin or API key required
+- `INVALID_INPUT` - Invalid reorder payload
+- `DB_ERROR` - Database error
+
+## Bulk update
+
+Update and archive multiple tasks.
+
+```bash POST /api/tasks/bulk
+curl -X POST https://api.youvebeenheard.com/api/tasks/bulk \
+  -H "X-Api-Key: your_api_key" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "updates": [{"id": "abc123", "status": "done"}],
+    "archiveIds": ["old456"]
+  }'
+```
+
+**Authentication:** API key required (not admin UI)
+
+<ParamField body="updates" type="array">
+  Array of task updates
+  <ParamField body="updates[].id" type="string" required>
+    Task ID
+  </ParamField>
+  <ParamField body="updates[].*" type="any">
+    Fields to update
+  </ParamField>
+</ParamField>
+
+<ParamField body="archiveIds" type="array">
+  Array of task IDs to archive
+</ParamField>
+
+<ResponseField name="updated" type="number">
+  Tasks updated
+</ResponseField>
+<ResponseField name="archived" type="number">
+  Tasks archived
+</ResponseField>
+<ResponseField name="tasks" type="array">
+  Updated tasks
+</ResponseField>
+<ResponseField name="errors" type="array">
+  Error messages
+</ResponseField>
+
+### Error codes
+
+- `SERVER_MISCONFIG` - API keys not configured
+- `UNAUTHORIZED` - Valid API key required
+- `INVALID_INPUT` - Invalid payload
+- `DB_ERROR` - Database error
+
+## Delete task
+
+Archive a task (soft delete).
+
+```bash DELETE /api/tasks/:id
+curl -X DELETE https://api.youvebeenheard.com/api/tasks/abc123 \
+  -H "X-Api-Key: your_api_key"
+```
+
+**Authentication:** Admin or API key required
+
+<ResponseField name="deleted" type="boolean">
+  Success status
+</ResponseField>
+<ResponseField name="taskId" type="string">
+  Archived task ID
+</ResponseField>
+
+### Error codes
+
+- `UNAUTHORIZED` - Admin or API key required
+- `NOT_FOUND` - Task not found
+- `DB_ERROR` - Database error
+
+## Auto-archive done tasks
+
+Archive tasks completed more than 7 days ago.
+
+```bash POST /api/tasks/auto-archive
+curl -X POST https://api.youvebeenheard.com/api/tasks/auto-archive \
+  -H "X-Api-Key: your_api_key"
+```
+
+**Authentication:** Admin or API key required
+
+<ResponseField name="archived" type="number">
+  Number of tasks archived
+</ResponseField>
+<ResponseField name="cutoff" type="string">
+  Cutoff timestamp
+</ResponseField>
+
+### Error codes
+
+- `UNAUTHORIZED` - Admin or API key required
+- `DB_ERROR` - Database error
+
+## Weekly rollup
+
+### Get weekly rollup
+
+Retrieve AI-generated weekly summary.
+
+```bash GET /api/tasks/weekly-rollup?weekStart=2024-01-01
+curl https://api.youvebeenheard.com/api/tasks/weekly-rollup?weekStart=2024-01-01
+```
+
+**Authentication:** None required
+
+<ParamField query="weekStart" type="string" required>
+  Week start date (YYYY-MM-DD, Monday)
+</ParamField>
+
+<ResponseField name="rollup" type="object">
+  <ResponseField name="weekStart" type="string">
+    Week start date
+  </ResponseField>
+  <ResponseField name="summaryMd" type="string">
+    Markdown summary
+  </ResponseField>
+  <ResponseField name="highlights" type="array">
+    Key highlights
+  </ResponseField>
+  <ResponseField name="stats" type="object">
+    Statistics object
+  </ResponseField>
+  <ResponseField name="source" type="object">
+    Source data
+  </ResponseField>
+  <ResponseField name="generatedAt" type="string">
+    Generation timestamp
+  </ResponseField>
+  <ResponseField name="generatedBy" type="string">
+    Generator identifier
+  </ResponseField>
+</ResponseField>
+
+### Save weekly rollup
+
+Create or update weekly summary.
+
+```bash PUT /api/tasks/weekly-rollup?weekStart=2024-01-01
+curl -X PUT https://api.youvebeenheard.com/api/tasks/weekly-rollup?weekStart=2024-01-01 \
+  -H "X-Api-Key: your_api_key" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "summaryMd": "# Week Summary\n...",
+    "highlights": ["Shipped feature X", "Fixed critical bug"],
+    "stats": {"completed": 15}
+  }'
+```
+
+**Authentication:** Admin or API key required
+
+<ParamField query="weekStart" type="string" required>
+  Week start date (YYYY-MM-DD, Monday)
+</ParamField>
+
+<ParamField body="summaryMd" type="string">
+  Markdown summary
+</ParamField>
+
+<ParamField body="highlights" type="array">
+  Array of highlight strings
+</ParamField>
+
+<ParamField body="stats" type="object">
+  Statistics object
+</ParamField>
+
+<ParamField body="source" type="any">
+  Source data
+</ParamField>
+
+<ParamField body="generatedAt" type="string">
+  Generation timestamp
+</ParamField>
+
+<ParamField body="generatedBy" type="string">
+  Generator identifier
+</ParamField>
+
+<ResponseField name="rollup" type="object">
+  Saved rollup object
+</ResponseField>
+
+### Error codes
+
+- `UNAUTHORIZED` - Admin or API key required
+- `INVALID_INPUT` - Invalid parameters
+- `DB_ERROR` - Database error

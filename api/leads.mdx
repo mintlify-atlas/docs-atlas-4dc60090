@@ -1,0 +1,489 @@
+---
+title: Leads
+description: Endpoints for managing podcast leads
+---
+
+Leads are potential podcast guests captured from forms and tracked through qualification.
+
+## Authentication
+
+Leads endpoints support two authentication methods:
+
+1. **User authentication** (JWT cookies) - For UI access
+2. **Webhook authentication** (X-Webhook-Key header) - For external integrations
+
+Reps can only access their own leads. Admins can access all leads.
+
+## List leads
+
+Retrieve leads with pagination and filters.
+
+```bash GET /api/leads
+curl https://api.youvebeenheard.com/api/leads?status=form_submitted&page=1 \
+  -H "Cookie: access_token=..."
+```
+
+**Authentication:** Required
+
+<ParamField query="page" type="number">
+  Page number (default: 1)
+</ParamField>
+
+<ParamField query="limit" type="number">
+  Items per page (default: 20, max: 100)
+</ParamField>
+
+<ParamField query="status" type="string">
+  Filter by status
+</ParamField>
+
+<ParamField query="rep" type="string">
+  Filter by assigned rep ID (admin only)
+</ParamField>
+
+<ParamField query="callOutcome" type="string">
+  Filter by call outcome
+</ParamField>
+
+<ParamField query="q" type="string">
+  Search by name, email, or phone
+</ParamField>
+
+<ParamField query="followUpNeeded" type="string">
+  Filter by follow-up flag (`1` or `0`)
+</ParamField>
+
+<ParamField query="sortField" type="string">
+  Sort field (default: `created_at`)
+</ParamField>
+
+<ParamField query="sortDir" type="string">
+  Sort direction (`asc` or `desc`, default: `desc`)
+</ParamField>
+
+<ResponseField name="leads" type="array">
+  Array of lead objects
+</ResponseField>
+<ResponseField name="pagination" type="object">
+  Pagination metadata
+</ResponseField>
+
+### Error codes
+
+- `UNAUTHORIZED` - Authentication required
+- `DB_ERROR` - Database error
+
+## Search leads
+
+Quick search by email.
+
+```bash GET /api/leads/search
+curl https://api.youvebeenheard.com/api/leads/search?email=john@example.com \
+  -H "Cookie: access_token=..."
+```
+
+**Authentication:** Required
+
+<ParamField query="email" type="string">
+  Exact email match
+</ParamField>
+
+<ParamField query="q" type="string">
+  Fuzzy search (minimum 2 characters)
+</ParamField>
+
+<ParamField query="limit" type="number">
+  Max results for fuzzy search (default: 10, max: 50)
+</ParamField>
+
+## Get lead
+
+Retrieve a single lead by ID.
+
+```bash GET /api/leads/:id
+curl https://api.youvebeenheard.com/api/leads/abc123 \
+  -H "Cookie: access_token=..."
+```
+
+**Authentication:** Required
+
+Reps can only view their own leads.
+
+### Error codes
+
+- `UNAUTHORIZED` - Authentication required
+- `NOT_FOUND` - Lead not found
+- `FORBIDDEN` - You can only view your own leads
+- `DB_ERROR` - Database error
+
+## Create lead
+
+Create a new lead.
+
+```bash POST /api/leads
+curl -X POST https://api.youvebeenheard.com/api/leads \
+  -H "Cookie: access_token=..." \
+  -H "Content-Type: application/json" \
+  -d '{
+    "firstName": "John",
+    "lastName": "Doe",
+    "email": "john@example.com",
+    "socialLinkedin": "https://linkedin.com/in/johndoe"
+  }'
+```
+
+**Authentication:** Required (or webhook key)
+
+<ParamField body="firstName" type="string" required>
+  First name
+</ParamField>
+
+<ParamField body="lastName" type="string">
+  Last name
+</ParamField>
+
+<ParamField body="email" type="string" required>
+  Email address
+</ParamField>
+
+<ParamField body="emailPersonal" type="string">
+  Personal email
+</ParamField>
+
+<ParamField body="emailCompany" type="string">
+  Company email
+</ParamField>
+
+<ParamField body="mobile" type="string">
+  Phone number
+</ParamField>
+
+<ParamField body="socialLinkedin" type="string">
+  LinkedIn URL
+</ParamField>
+
+<ParamField body="socialWebsite" type="string">
+  Website URL
+</ParamField>
+
+<ParamField body="assignedRepId" type="string">
+  Assigned rep ID (non-admins can only assign to themselves)
+</ParamField>
+
+Additional fields include tech discovery questions, podcast Q&A, and social media links. See source code for full schema.
+
+<ResponseField name="lead" type="object">
+  Created lead object
+</ResponseField>
+
+### Error codes
+
+- `INVALID_INPUT` - Missing or invalid parameters
+- `FORBIDDEN` - Non-admins can only assign to themselves
+- `DB_ERROR` - Database error
+
+## Update lead
+
+Update lead details.
+
+```bash PATCH /api/leads/:id
+curl -X PATCH https://api.youvebeenheard.com/api/leads/abc123 \
+  -H "Cookie: access_token=..." \
+  -H "Content-Type: application/json" \
+  -d '{"status": "contacted", "callNotes": "Initial outreach completed"}'
+```
+
+**Authentication:** Required (or webhook key)
+
+Reps can only update their own leads.
+
+<ParamField body="status" type="string">
+  Lead status
+</ParamField>
+
+<ParamField body="callNotes" type="string">
+  Call notes
+</ParamField>
+
+<ParamField body="callOutcome" type="string">
+  Call outcome
+</ParamField>
+
+<ParamField body="followUpDate" type="string">
+  Follow-up date
+</ParamField>
+
+<ParamField body="followUpNeeded" type="boolean">
+  Follow-up needed flag
+</ParamField>
+
+<ParamField body="bookingDatetime" type="string">
+  Booking date/time (from Zoom webhook)
+</ParamField>
+
+<ParamField body="zoomMeetingUrl" type="string">
+  Zoom meeting URL
+</ParamField>
+
+<ResponseField name="lead" type="object">
+  Updated lead object
+</ResponseField>
+
+### Error codes
+
+- `UNAUTHORIZED` - Authentication required
+- `NOT_FOUND` - Lead not found
+- `FORBIDDEN` - You can only edit your own leads
+- `DB_ERROR` - Database error
+
+## Delete lead
+
+Delete a lead (admin only).
+
+```bash DELETE /api/leads/:id
+curl -X DELETE https://api.youvebeenheard.com/api/leads/abc123 \
+  -H "Cookie: access_token=..."
+```
+
+**Authentication:** Admin required
+
+### Error codes
+
+- `FORBIDDEN` - Only admins can delete leads
+- `NOT_FOUND` - Lead not found
+- `DB_ERROR` - Database error
+
+## Promote lead to guest
+
+Convert a lead to a guest.
+
+```bash POST /api/leads/:id/promote
+curl -X POST https://api.youvebeenheard.com/api/leads/abc123/promote \
+  -H "Cookie: access_token=..."
+```
+
+**Authentication:** Required
+
+Reps can only promote their own leads.
+
+<ResponseField name="promoted" type="boolean">
+  Success status
+</ResponseField>
+<ResponseField name="leadId" type="string">
+  Lead ID
+</ResponseField>
+<ResponseField name="guestId" type="string">
+  Created guest ID
+</ResponseField>
+
+### Error codes
+
+- `UNAUTHORIZED` - Authentication required
+- `NOT_FOUND` - Lead not found
+- `FORBIDDEN` - You can only promote your own leads
+- `ALREADY_PROMOTED` - Lead already promoted
+- `DB_ERROR` - Database error
+
+## Lead notes
+
+### Get notes
+
+Retrieve notes for a lead.
+
+```bash GET /api/leads/:id/notes
+curl https://api.youvebeenheard.com/api/leads/abc123/notes?page=1&limit=20 \
+  -H "Cookie: access_token=..."
+```
+
+**Authentication:** Required
+
+<ParamField query="page" type="number">
+  Page number (default: 1)
+</ParamField>
+
+<ParamField query="limit" type="number">
+  Items per page (default: 20, max: 100)
+</ParamField>
+
+<ParamField query="category" type="string">
+  Filter by category
+</ParamField>
+
+<ParamField query="q" type="string">
+  Search notes
+</ParamField>
+
+<ParamField query="sortDir" type="string">
+  Sort direction (`asc` or `desc`, default: `desc`)
+</ParamField>
+
+### Create note
+
+Add a note to a lead.
+
+```bash POST /api/leads/:id/notes
+curl -X POST https://api.youvebeenheard.com/api/leads/abc123/notes \
+  -H "Cookie: access_token=..." \
+  -H "Content-Type: application/json" \
+  -d '{"content": "Called and left voicemail", "category": "internet"}'
+```
+
+**Authentication:** Required
+
+<ParamField body="content" type="string" required>
+  Note content
+</ParamField>
+
+<ParamField body="category" type="string">
+  Note category (`internet`, `firewall`, `security`, `telecom`, `microsoft`)
+</ParamField>
+
+### Update note
+
+Edit a note.
+
+```bash PATCH /api/leads/:id/notes/:noteId
+curl -X PATCH https://api.youvebeenheard.com/api/leads/abc123/notes/note456 \
+  -H "Cookie: access_token=..." \
+  -H "Content-Type: application/json" \
+  -d '{"content": "Updated note content"}'
+```
+
+**Authentication:** Required
+
+You can only edit notes you created (unless admin).
+
+### Delete note
+
+Delete a note.
+
+```bash DELETE /api/leads/:id/notes/:noteId
+curl -X DELETE https://api.youvebeenheard.com/api/leads/abc123/notes/note456 \
+  -H "Cookie: access_token=..."
+```
+
+**Authentication:** Required
+
+You can only delete notes you created (unless admin).
+
+## Lead actions
+
+Track pipeline and outreach actions.
+
+### Get actions
+
+Retrieve all actions for a lead.
+
+```bash GET /api/leads/:id/actions
+curl https://api.youvebeenheard.com/api/leads/abc123/actions \
+  -H "Cookie: access_token=..."
+```
+
+**Authentication:** Required
+
+<ResponseField name="actions" type="array">
+  Array of action objects
+  <ResponseField name="action_type" type="string">
+    Action type
+  </ResponseField>
+  <ResponseField name="completed_at" type="string">
+    Completion timestamp
+  </ResponseField>
+  <ResponseField name="completed_by_name" type="string">
+    User who completed
+  </ResponseField>
+  <ResponseField name="note" type="string">
+    Action note
+  </ResponseField>
+</ResponseField>
+
+### Check action
+
+Mark an action as completed.
+
+```bash POST /api/leads/:id/actions
+curl -X POST https://api.youvebeenheard.com/api/leads/abc123/actions \
+  -H "Cookie: access_token=..." \
+  -H "Content-Type: application/json" \
+  -d '{"actionType": "pre_pod_call", "note": "Discussed podcast topics"}'
+```
+
+**Authentication:** Required
+
+<ParamField body="actionType" type="string" required>
+  Action type (pipeline: `pre_pod_call`, `booked_for_pod`, etc.; outreach: `li_1`, `es_1`, etc.)
+</ParamField>
+
+<ParamField body="note" type="string">
+  Optional note
+</ParamField>
+
+<ResponseField name="action" type="object">
+  Created action
+</ResponseField>
+<ResponseField name="warning" type="string">
+  Warning if skipping pipeline steps
+</ResponseField>
+
+### Update action
+
+Update an action's note.
+
+```bash PATCH /api/leads/:id/actions/:actionType
+curl -X PATCH https://api.youvebeenheard.com/api/leads/abc123/actions/pre_pod_call \
+  -H "Cookie: access_token=..." \
+  -H "Content-Type: application/json" \
+  -d '{"note": "Updated notes"}'
+```
+
+**Authentication:** Required
+
+### Uncheck action
+
+Delete an action.
+
+```bash DELETE /api/leads/:id/actions/:actionType
+curl -X DELETE https://api.youvebeenheard.com/api/leads/abc123/actions/pre_pod_call \
+  -H "Cookie: access_token=..."
+```
+
+**Authentication:** Required
+
+## Webhook endpoints
+
+### Webhook search
+
+Search lead by email (webhook authentication).
+
+```bash GET /api/leads/search?email=john@example.com
+curl https://api.youvebeenheard.com/api/leads/search?email=john@example.com \
+  -H "X-Webhook-Key: your_webhook_key"
+```
+
+**Authentication:** Webhook key required
+
+### Webhook create
+
+Create lead via webhook.
+
+```bash POST /api/leads
+curl -X POST https://api.youvebeenheard.com/api/leads \
+  -H "X-Webhook-Key: your_webhook_key" \
+  -H "Content-Type: application/json" \
+  -d '{...}'
+```
+
+**Authentication:** Webhook key required
+
+### Webhook update
+
+Update lead via webhook.
+
+```bash PATCH /api/leads/:id
+curl -X PATCH https://api.youvebeenheard.com/api/leads/abc123 \
+  -H "X-Webhook-Key: your_webhook_key" \
+  -H "Content-Type: application/json" \
+  -d '{...}'
+```
+
+**Authentication:** Webhook key required

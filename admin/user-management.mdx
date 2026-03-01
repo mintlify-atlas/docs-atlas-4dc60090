@@ -1,0 +1,359 @@
+---
+title: User management
+description: Create, edit, and manage user accounts in Pulse
+---
+
+The user management interface lets you control all user accounts, reset passwords, and manage access to the platform.
+
+## Creating users
+
+<Steps>
+  <Step title="Navigate to user management">
+    Go to **Admin Panel** → **User Management** or visit `/admin/users`
+  </Step>
+  
+  <Step title="Click Add User">
+    Click the **Add User** button in the top-right corner
+  </Step>
+  
+  <Step title="Fill in user details">
+    Enter the required information:
+    - **Full Name**: Display name (e.g., "John Smith")
+    - **Email**: Must be `@youvebeenheard.com` or `@popularit.net`
+    - **Role**: `rep` (sales rep) or `admin` (administrator)
+  </Step>
+  
+  <Step title="Account setup email">
+    New users automatically receive an account setup email with a secure link to set their password. The link expires after 72 hours.
+  </Step>
+</Steps>
+
+### API: Create user
+
+```http
+POST /api/admin/users
+Content-Type: application/json
+
+{
+  "name": "John Smith",
+  "email": "john@youvebeenheard.com",
+  "role": "rep"
+}
+```
+
+**Response:**
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "usr_abc123",
+    "email": "john@youvebeenheard.com",
+    "name": "John Smith",
+    "role": "rep",
+    "setupEmailSent": true
+  }
+}
+```
+
+<ParamField body="name" type="string" required>
+  User's full display name
+</ParamField>
+
+<ParamField body="email" type="string" required>
+  Email address - must be from allowed domains (`youvebeenheard.com` or `popularit.net`)
+</ParamField>
+
+<ParamField body="role" type="string" default="rep">
+  User role: `rep` or `admin`
+</ParamField>
+
+<ParamField body="password" type="string">
+  Optional - if not provided, setup email is sent automatically. Must be at least 6 characters if provided.
+</ParamField>
+
+<ParamField body="sendSetupEmail" type="boolean" default="false">
+  Force sending setup email even if password is provided
+</ParamField>
+
+## Editing users
+
+You can modify user details after creation:
+
+<Steps>
+  <Step title="Find the user">
+    Use the search bar or filters to locate the user
+  </Step>
+  
+  <Step title="Click the actions menu">
+    Click the three-dot menu (⋮) in the user's row
+  </Step>
+  
+  <Step title="Select Edit User">
+    Make changes to:
+    - Name
+    - Email address
+    - Role (rep ↔ admin)
+    - Status (active ↔ inactive)
+  </Step>
+</Steps>
+
+### API: Update user
+
+```http
+PATCH /api/admin/users/:userId
+Content-Type: application/json
+
+{
+  "name": "John R. Smith",
+  "role": "admin",
+  "is_active": true
+}
+```
+
+<ParamField body="name" type="string">
+  Update display name
+</ParamField>
+
+<ParamField body="email" type="string">
+  Change email address (must still be from allowed domains)
+</ParamField>
+
+<ParamField body="role" type="string">
+  Change role: `rep` or `admin`
+</ParamField>
+
+<ParamField body="is_active" type="boolean">
+  Enable or disable the account
+</ParamField>
+
+## Resetting passwords
+
+Admins can reset user passwords directly:
+
+<Steps>
+  <Step title="Access user menu">
+    Click the actions menu (⋮) for the user
+  </Step>
+  
+  <Step title="Select Reset Password">
+    Enter a new password (minimum 6 characters)
+  </Step>
+  
+  <Step title="Confirm">
+    The password is immediately updated and hashed using PBKDF2
+  </Step>
+</Steps>
+
+### API: Reset password
+
+```http
+POST /api/admin/users/:userId/reset-password
+Content-Type: application/json
+
+{
+  "password": "newSecurePassword123"
+}
+```
+
+<Warning>
+Password resets are logged in the audit trail but the actual password is never stored in plaintext or in logs.
+</Warning>
+
+## Resending setup emails
+
+If a setup link expires or is lost, you can resend it:
+
+```http
+POST /api/admin/users/:userId/send-setup-email
+```
+
+<Info>
+Setup emails can only be sent to users who haven't set a password yet (`password_hash` is `NULL`). Users with existing passwords will receive a 400 error.
+</Info>
+
+## Deactivating users
+
+Deactivating a user prevents login but preserves all their data:
+
+<Steps>
+  <Step title="Select Deactivate from menu">
+    Click the user's actions menu → **Deactivate**
+  </Step>
+  
+  <Step title="Confirm">
+    The user's `is_active` flag is set to `false`
+  </Step>
+</Steps>
+
+### API: Deactivate user
+
+```http
+DELETE /api/admin/users/:userId
+```
+
+**Effects:**
+- User cannot log in
+- All activity history is preserved
+- Leaderboard rankings are unaffected
+- Can be reversed by updating `is_active` to `true`
+
+<Warning>
+You cannot deactivate yourself. Attempting to do so returns a 400 error.
+</Warning>
+
+## Permanently deleting users
+
+Permanent deletion removes the user account entirely. This action **cannot be undone**.
+
+<Steps>
+  <Step title="Edit the user">
+    Click actions menu → **Edit User**
+  </Step>
+  
+  <Step title="Scroll to Danger Zone">
+    At the bottom of the edit modal, click **Delete User**
+  </Step>
+  
+  <Step title="Choose data handling">
+    Select one of two options:
+    
+    **Keep activity history**: Activities are reassigned to a placeholder user `[Deleted: Name]`. Historical data and leaderboards remain intact.
+    
+    **Delete all activity data**: All activities, points, and summaries are permanently removed.
+  </Step>
+  
+  <Step title="Confirm with email">
+    Type the user's email address to confirm deletion
+  </Step>
+</Steps>
+
+### API: Permanent delete
+
+```http
+DELETE /api/admin/users/:userId/permanent
+Content-Type: application/json
+
+{
+  "keepActivityData": true,
+  "confirmEmail": "john@youvebeenheard.com"
+}
+```
+
+<ParamField body="keepActivityData" type="boolean" required>
+  `true`: Reassign activities to placeholder user
+  
+  `false`: Delete all activity data
+</ParamField>
+
+<ParamField body="confirmEmail" type="string" required>
+  User's email address - must match exactly (case-insensitive)
+</ParamField>
+
+**What gets deleted:**
+
+Always deleted:
+- User account record
+- Refresh tokens
+- Personal goals
+- User badges
+- Challenge progress
+
+Conditionally deleted (if `keepActivityData: false`):
+- Activities
+- Daily summaries
+- Point adjustments (as recipient)
+
+**Foreign key handling:**
+
+References to the deleted user in other tables are handled:
+- `created_by`, `updated_by`: Set to `NULL`
+- `admin_id` in audit logs: Reassigned to the admin performing deletion
+- `adjusted_by` in point adjustments: Reassigned to the admin performing deletion
+
+<Warning>
+You cannot delete yourself. Permanent deletion is irreversible and should only be used for compliance (e.g., GDPR requests) or test account cleanup.
+</Warning>
+
+## Viewing user activities
+
+Admins can view any user's complete activity history:
+
+```http
+GET /api/admin/users/:userId/activities?limit=50&offset=0
+```
+
+This displays the same data as the user's personal dashboard, including:
+- Activity type and quantity
+- Points earned (base + bonuses)
+- Timestamp and date
+- Notes (if any)
+
+## User table schema
+
+```sql
+CREATE TABLE users (
+    id TEXT PRIMARY KEY,
+    email TEXT UNIQUE NOT NULL,
+    password_hash TEXT,  -- NULL until user sets password
+    name TEXT NOT NULL,
+    role TEXT DEFAULT 'rep' CHECK(role IN ('rep', 'admin')),
+    avatar_url TEXT,
+    is_active BOOLEAN DEFAULT TRUE,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    created_by TEXT REFERENCES users(id),
+    current_streak INTEGER DEFAULT 0,
+    longest_streak INTEGER DEFAULT 0,
+    last_activity_date TEXT,
+    last_login DATETIME
+);
+```
+
+## Filtering and search
+
+The user management interface provides filtering:
+
+**Search:** Filter by name or email (case-insensitive)
+
+**Role filter:**
+- All Roles
+- Reps only
+- Admins only
+
+**Status filter:**
+- All Status
+- Active users (`is_active = true`)
+- Inactive users (`is_active = false`)
+
+### API: List users
+
+```http
+GET /api/admin/users
+```
+
+**Response:**
+
+```json
+{
+  "success": true,
+  "data": {
+    "users": [
+      {
+        "id": "usr_abc123",
+        "email": "john@youvebeenheard.com",
+        "name": "John Smith",
+        "role": "rep",
+        "is_active": true,
+        "current_streak": 5,
+        "longest_streak": 12,
+        "avatar_url": null,
+        "created_at": "2024-01-15T10:30:00Z",
+        "last_login_at": "2024-03-01T09:15:00Z"
+      }
+    ]
+  }
+}
+```
+
+Users are returned ordered by name (A-Z).

@@ -1,0 +1,352 @@
+---
+title: Admin
+description: Admin-only endpoints for user management and configuration
+---
+
+All admin endpoints require authentication with an admin role.
+
+## User management
+
+### List users
+
+Get all users in the system.
+
+```bash GET /api/admin/users
+curl https://api.youvebeenheard.com/api/admin/users \
+  -H "Cookie: access_token=..."
+```
+
+**Authentication:** Admin required
+
+<ResponseField name="users" type="array">
+  Array of user objects
+  <ResponseField name="id" type="string">
+    User ID
+  </ResponseField>
+  <ResponseField name="email" type="string">
+    Email address
+  </ResponseField>
+  <ResponseField name="name" type="string">
+    Display name
+  </ResponseField>
+  <ResponseField name="role" type="string">
+    User role
+  </ResponseField>
+  <ResponseField name="is_active" type="boolean">
+    Active status
+  </ResponseField>
+  <ResponseField name="current_streak" type="number">
+    Current streak
+  </ResponseField>
+  <ResponseField name="created_at" type="string">
+    Created timestamp
+  </ResponseField>
+  <ResponseField name="last_login_at" type="string">
+    Last login
+  </ResponseField>
+</ResponseField>
+
+### Create user
+
+Create a new user account.
+
+```bash POST /api/admin/users
+curl -X POST https://api.youvebeenheard.com/api/admin/users \
+  -H "Cookie: access_token=..." \
+  -H "Content-Type: application/json" \
+  -d '{
+    "email": "user@youvebeenheard.com",
+    "name": "John Doe",
+    "role": "rep",
+    "sendSetupEmail": true
+  }'
+```
+
+**Authentication:** Admin required
+
+<ParamField body="email" type="string" required>
+  Email address (must be @popularit.net or @youvebeenheard.com)
+</ParamField>
+
+<ParamField body="name" type="string" required>
+  Display name
+</ParamField>
+
+<ParamField body="role" type="string">
+  User role (`rep` or `admin`, default: `rep`)
+</ParamField>
+
+<ParamField body="password" type="string">
+  Optional password (if not provided, user must set up via email)
+</ParamField>
+
+<ParamField body="sendSetupEmail" type="boolean">
+  Send account setup email
+</ParamField>
+
+<ResponseField name="id" type="string">
+  Created user ID
+</ResponseField>
+<ResponseField name="setupEmailSent" type="boolean">
+  Whether setup email was sent
+</ResponseField>
+
+### Update user
+
+Update user details.
+
+```bash PATCH /api/admin/users/:id
+curl -X PATCH https://api.youvebeenheard.com/api/admin/users/abc123 \
+  -H "Cookie: access_token=..." \
+  -H "Content-Type: application/json" \
+  -d '{"name": "Jane Doe", "role": "admin"}'
+```
+
+**Authentication:** Admin required
+
+<ParamField body="name" type="string">
+  Display name
+</ParamField>
+
+<ParamField body="email" type="string">
+  Email address
+</ParamField>
+
+<ParamField body="role" type="string">
+  User role
+</ParamField>
+
+<ParamField body="is_active" type="boolean">
+  Active status
+</ParamField>
+
+### Deactivate user
+
+Deactivate a user account.
+
+```bash DELETE /api/admin/users/:id
+curl -X DELETE https://api.youvebeenheard.com/api/admin/users/abc123 \
+  -H "Cookie: access_token=..."
+```
+
+**Authentication:** Admin required
+
+### Reset user password
+
+Reset a user's password.
+
+```bash POST /api/admin/users/:id/reset-password
+curl -X POST https://api.youvebeenheard.com/api/admin/users/abc123/reset-password \
+  -H "Cookie: access_token=..." \
+  -H "Content-Type: application/json" \
+  -d '{"password": "new_password"}'
+```
+
+**Authentication:** Admin required
+
+<ParamField body="password" type="string" required>
+  New password (minimum 6 characters)
+</ParamField>
+
+### Send setup email
+
+Send account setup email to a user.
+
+```bash POST /api/admin/users/:id/send-setup-email
+curl -X POST https://api.youvebeenheard.com/api/admin/users/abc123/send-setup-email \
+  -H "Cookie: access_token=..."
+```
+
+**Authentication:** Admin required
+
+## Configuration
+
+### Get activity config
+
+Retrieve activity type configuration.
+
+```bash GET /api/admin/config/activities
+curl https://api.youvebeenheard.com/api/admin/config/activities \
+  -H "Cookie: access_token=..."
+```
+
+**Authentication:** Admin required
+
+### Update activity config
+
+Update an activity type's settings.
+
+```bash PATCH /api/admin/config/activities/:id
+curl -X PATCH https://api.youvebeenheard.com/api/admin/config/activities/linkedin_sent \
+  -H "Cookie: access_token=..." \
+  -H "Content-Type: application/json" \
+  -d '{"points_per_unit": 5, "daily_target": 20}'
+```
+
+**Authentication:** Admin required
+
+<ParamField body="points_per_unit" type="number">
+  Points per activity
+</ParamField>
+
+<ParamField body="daily_target" type="number">
+  Daily target
+</ParamField>
+
+<ParamField body="is_active" type="boolean">
+  Active status
+</ParamField>
+
+## Manual adjustments
+
+### Get adjustments
+
+Retrieve point adjustment history.
+
+```bash GET /api/admin/adjustments
+curl https://api.youvebeenheard.com/api/admin/adjustments?limit=50&userId=abc123 \
+  -H "Cookie: access_token=..."
+```
+
+**Authentication:** Admin required
+
+<ParamField query="limit" type="number">
+  Items to return (default: 50)
+</ParamField>
+
+<ParamField query="offset" type="number">
+  Items to skip (default: 0)
+</ParamField>
+
+<ParamField query="userId" type="string">
+  Filter by user ID
+</ParamField>
+
+### Create adjustment
+
+Manually adjust a user's points.
+
+```bash POST /api/admin/adjustments
+curl -X POST https://api.youvebeenheard.com/api/admin/adjustments \
+  -H "Cookie: access_token=..." \
+  -H "Content-Type: application/json" \
+  -d '{
+    "userId": "abc123",
+    "points": 100,
+    "reason": "Bonus for exceptional performance"
+  }'
+```
+
+**Authentication:** Admin required
+
+<ParamField body="userId" type="string" required>
+  User ID
+</ParamField>
+
+<ParamField body="points" type="number" required>
+  Points to add (can be negative)
+</ParamField>
+
+<ParamField body="reason" type="string" required>
+  Reason for adjustment
+</ParamField>
+
+## Audit log
+
+### Get audit log
+
+Retrieve admin action history.
+
+```bash GET /api/admin/audit
+curl https://api.youvebeenheard.com/api/admin/audit?limit=50 \
+  -H "Cookie: access_token=..."
+```
+
+**Authentication:** Admin required
+
+<ParamField query="limit" type="number">
+  Items to return (default: 50)
+</ParamField>
+
+<ParamField query="offset" type="number">
+  Items to skip (default: 0)
+</ParamField>
+
+<ParamField query="action" type="string">
+  Filter by action type
+</ParamField>
+
+<ParamField query="startDate" type="string">
+  Start date (YYYY-MM-DD)
+</ParamField>
+
+<ParamField query="endDate" type="string">
+  End date (YYYY-MM-DD)
+</ParamField>
+
+<ResponseField name="logs" type="array">
+  Array of audit log entries
+  <ResponseField name="id" type="string">
+    Log ID
+  </ResponseField>
+  <ResponseField name="admin_name" type="string">
+    Admin who performed action
+  </ResponseField>
+  <ResponseField name="action" type="string">
+    Action type
+  </ResponseField>
+  <ResponseField name="entity_type" type="string">
+    Entity type
+  </ResponseField>
+  <ResponseField name="entity_id" type="string">
+    Entity ID
+  </ResponseField>
+  <ResponseField name="oldValue" type="object">
+    Previous value
+  </ResponseField>
+  <ResponseField name="newValue" type="object">
+    New value
+  </ResponseField>
+  <ResponseField name="created_at" type="string">
+    Timestamp
+  </ResponseField>
+</ResponseField>
+
+## Statistics
+
+### Get admin stats
+
+Retrieve system-wide statistics.
+
+```bash GET /api/admin/stats
+curl https://api.youvebeenheard.com/api/admin/stats \
+  -H "Cookie: access_token=..."
+```
+
+**Authentication:** Admin required
+
+<ResponseField name="totalUsers" type="number">
+  Total users
+</ResponseField>
+<ResponseField name="activeUsers" type="number">
+  Active users
+</ResponseField>
+<ResponseField name="activeToday" type="number">
+  Users active today
+</ResponseField>
+<ResponseField name="totalPointsToday" type="number">
+  Total points earned today
+</ResponseField>
+<ResponseField name="recentAuditEntries" type="number">
+  Audit entries in last 7 days
+</ResponseField>
+
+### Error codes
+
+All admin endpoints may return:
+
+- `UNAUTHORIZED` - Authentication required
+- `FORBIDDEN` - Admin access required
+- `NOT_FOUND` - Entity not found
+- `VALIDATION_ERROR` - Invalid input
+- `DB_ERROR` - Database error

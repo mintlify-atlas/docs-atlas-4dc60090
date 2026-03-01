@@ -1,0 +1,266 @@
+---
+title: Deploying to Cloudflare Workers
+description: Deploy the Pulse API to Cloudflare's edge network
+---
+
+The Pulse API runs on Cloudflare Workers, providing a serverless backend that executes at the edge in over 300 cities worldwide.
+
+## Prerequisites
+
+Before deploying, ensure you have:
+
+- Wrangler CLI installed (`npm install -g wrangler` or use the local version)
+- Cloudflare account with Workers access
+- Authenticated with Wrangler (`wrangler login`)
+- Environment secrets configured (see [Environment setup](/deployment/environment-setup))
+- D1 database created and migrated (see [Database migrations](/deployment/database-migrations))
+
+## Configuration
+
+The Worker is configured in `wrangler.toml`:
+
+```toml wrangler.toml
+name = "pulse-api"
+account_id = "e2357b5052e277c2c4b99d7eb2970e4c"
+main = "workers/api/index.ts"
+compatibility_date = "2024-11-01"
+compatibility_flags = ["nodejs_compat"]
+
+# Custom domain routing
+routes = [
+  { pattern = "api.youvebeenheard.com/*", zone_name = "youvebeenheard.com" }
+]
+
+[vars]
+ENVIRONMENT = "production"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "pulse_db"
+database_id = "0b338572-6072-400b-8d54-5a21235421c9"
+```
+
+### Key configuration fields
+
+- **name**: Worker identifier in Cloudflare
+- **main**: Entry point TypeScript file
+- **routes**: Custom domain routing (requires DNS setup)
+- **d1_databases**: Bindings to D1 databases
+- **vars**: Non-secret environment variables
+
+## Deploying the API
+
+<Steps>
+  <Step title="Verify environment secrets">
+    Ensure all required secrets are configured:
+    
+    ```bash
+    wrangler secret list
+    ```
+    
+    You should see `JWT_SECRET` and `JWT_REFRESH_SECRET` in the output.
+  </Step>
+  
+  <Step title="Run database migrations">
+    Apply all pending migrations before deploying code changes:
+    
+    ```bash
+    wrangler d1 execute pulse_db --remote --file=./migrations/0001_init.sql
+    ```
+    
+    See [Database migrations](/deployment/database-migrations) for details.
+  </Step>
+  
+  <Step title="Deploy the Worker">
+    Deploy using the npm script:
+    
+    ```bash
+    npm run worker:deploy
+    ```
+    
+    Or use Wrangler directly:
+    
+    ```bash
+    wrangler deploy workers/api/index.ts
+    ```
+    
+    Wrangler will:
+    - Compile TypeScript to JavaScript
+    - Bundle dependencies
+    - Upload to Cloudflare
+    - Deploy to all edge locations
+  </Step>
+  
+  <Step title="Verify deployment">
+    Test the deployed API:
+    
+    ```bash
+    curl https://pulse-api.phil-e23.workers.dev/api/health
+    ```
+    
+    Or with the custom domain:
+    
+    ```bash
+    curl https://api.youvebeenheard.com/api/health
+    ```
+    
+    You should receive a successful response.
+  </Step>
+</Steps>
+
+<Warning>
+Always run database migrations before deploying code that depends on schema changes.
+</Warning>
+
+## Deployment commands
+
+<CodeGroup>
+```bash npm script
+npm run worker:deploy
+```
+
+```bash Wrangler CLI
+wrangler deploy workers/api/index.ts
+```
+
+```bash Specific environment
+wrangler deploy --env production
+```
+</CodeGroup>
+
+## Local development
+
+Test the Worker locally before deploying:
+
+```bash
+npm run worker:dev
+```
+
+This starts the Worker on `http://localhost:8787` with:
+
+- Local D1 database (SQLite file)
+- Hot reload on file changes
+- Full API functionality
+- Secrets loaded from `.dev.vars`
+
+## Monitoring deployment
+
+After deployment, monitor the Worker:
+
+### View logs
+
+Stream real-time logs:
+
+```bash
+wrangler tail
+```
+
+Filter logs by status:
+
+```bash
+wrangler tail --status error
+```
+
+### Check deployment status
+
+List recent deployments:
+
+```bash
+wrangler deployments list
+```
+
+### View metrics
+
+Access the Cloudflare dashboard to view:
+
+- Request volume
+- Error rates
+- Latency percentiles
+- Bandwidth usage
+
+## Custom domains
+
+The API is accessible via two URLs:
+
+- **Cloudflare default**: `https://pulse-api.phil-e23.workers.dev`
+- **Custom domain**: `https://api.youvebeenheard.com`
+
+### Setting up a custom domain
+
+<Steps>
+  <Step title="Add domain to Cloudflare">
+    Ensure `youvebeenheard.com` is managed in Cloudflare DNS.
+  </Step>
+  
+  <Step title="Configure route in wrangler.toml">
+    Add the route pattern:
+    
+    ```toml
+    routes = [
+      { pattern = "api.youvebeenheard.com/*", zone_name = "youvebeenheard.com" }
+    ]
+    ```
+  </Step>
+  
+  <Step title="Deploy to activate route">
+    ```bash
+    wrangler deploy
+    ```
+    
+    Cloudflare automatically provisions an SSL certificate.
+  </Step>
+</Steps>
+
+## Rollback
+
+If a deployment has issues, rollback to a previous version:
+
+<Steps>
+  <Step title="List deployments">
+    ```bash
+    wrangler deployments list
+    ```
+  </Step>
+  
+  <Step title="Rollback to a deployment">
+    ```bash
+    wrangler rollback --message "Rollback to stable version"
+    ```
+    
+    This reverts to the previous deployment.
+  </Step>
+</Steps>
+
+## Troubleshooting
+
+### Build errors
+
+If TypeScript compilation fails:
+
+1. Check for type errors: `npm run build`
+2. Ensure dependencies are installed: `npm install`
+3. Verify `tsconfig.json` configuration
+
+### Runtime errors
+
+If the Worker crashes after deployment:
+
+1. Check logs: `wrangler tail --status error`
+2. Verify environment secrets are set
+3. Test locally first: `npm run worker:dev`
+
+### Database connection errors
+
+If the Worker can't access D1:
+
+1. Verify the database binding in `wrangler.toml`
+2. Confirm the database exists: `wrangler d1 list`
+3. Check migrations ran successfully
+
+### CORS issues
+
+If the frontend can't reach the API:
+
+1. Verify `ENVIRONMENT = "production"` in `wrangler.toml`
+2. Check allowed origins in Worker CORS middleware
+3. Ensure the frontend uses the correct `VITE_API_URL`

@@ -1,0 +1,323 @@
+---
+title: Guests
+description: Endpoints for managing podcast guests
+---
+
+Guests are potential or confirmed podcast guests tracked through the booking pipeline.
+
+## List guests
+
+Retrieve guests with pagination and filters.
+
+```bash GET /api/guests
+curl https://api.youvebeenheard.com/api/guests?status=prospect&page=1&limit=20 \
+  -H "Cookie: access_token=..."
+```
+
+**Authentication:** Required
+
+<ParamField query="page" type="number">
+  Page number (default: 1)
+</ParamField>
+
+<ParamField query="limit" type="number">
+  Items per page (default: 20, max: 100)
+</ParamField>
+
+<ParamField query="status" type="string">
+  Filter by status (`prospect`, `booked`, `recorded`, `in_production`, `complete`)
+</ParamField>
+
+<ParamField query="rep" type="string">
+  Filter by assigned rep ID
+</ParamField>
+
+<ParamField query="hasDeal" type="boolean">
+  Filter by active deal status
+</ParamField>
+
+<ParamField query="q" type="string">
+  Search by name, company, or email
+</ParamField>
+
+<ParamField query="sortField" type="string">
+  Sort field (default: `created_at`)
+</ParamField>
+
+<ParamField query="sortDir" type="string">
+  Sort direction (`asc` or `desc`, default: `desc`)
+</ParamField>
+
+<ResponseField name="guests" type="array">
+  Array of guest objects
+  <ResponseField name="id" type="string">
+    Guest ID
+  </ResponseField>
+  <ResponseField name="name" type="string">
+    Guest name
+  </ResponseField>
+  <ResponseField name="company" type="string">
+    Company
+  </ResponseField>
+  <ResponseField name="position" type="string">
+    Job title
+  </ResponseField>
+  <ResponseField name="status" type="string">
+    Pipeline status
+  </ResponseField>
+  <ResponseField name="assigned_rep_name" type="string">
+    Assigned rep name
+  </ResponseField>
+  <ResponseField name="podcast_scheduled_at" type="string">
+    Scheduled date/time
+  </ResponseField>
+  <ResponseField name="episode_number" type="number">
+    Episode number
+  </ResponseField>
+  <ResponseField name="has_active_deal" type="boolean">
+    Active deal status
+  </ResponseField>
+</ResponseField>
+<ResponseField name="pagination" type="object">
+  Pagination metadata
+</ResponseField>
+
+### Error codes
+
+- `UNAUTHORIZED` - Authentication required
+- `DB_ERROR` - Database error
+
+## Search guests
+
+Quick search for booking modal autocomplete.
+
+```bash GET /api/guests/search
+curl https://api.youvebeenheard.com/api/guests/search?q=john&limit=10 \
+  -H "Cookie: access_token=..."
+```
+
+**Authentication:** Required
+
+<ParamField query="q" type="string" required>
+  Search query (minimum 2 characters)
+</ParamField>
+
+<ParamField query="limit" type="number">
+  Max results (default: 10, max: 50)
+</ParamField>
+
+## Get guest
+
+Retrieve a single guest by ID.
+
+```bash GET /api/guests/:id
+curl https://api.youvebeenheard.com/api/guests/abc123 \
+  -H "Cookie: access_token=..."
+```
+
+**Authentication:** Required
+
+## Create guest
+
+Create a new guest.
+
+```bash POST /api/guests
+curl -X POST https://api.youvebeenheard.com/api/guests \
+  -H "Cookie: access_token=..." \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "John Doe",
+    "company": "Acme Corp",
+    "emailCompany": "john@acme.com",
+    "linkedinUrl": "https://linkedin.com/in/johndoe",
+    "status": "prospect",
+    "assignedRepId": "rep123"
+  }'
+```
+
+**Authentication:** Required
+
+<ParamField body="name" type="string" required>
+  Guest name
+</ParamField>
+
+<ParamField body="position" type="string">
+  Job title
+</ParamField>
+
+<ParamField body="company" type="string">
+  Company name
+</ParamField>
+
+<ParamField body="emailPersonal" type="string">
+  Personal email
+</ParamField>
+
+<ParamField body="emailCompany" type="string">
+  Company email
+</ParamField>
+
+<ParamField body="mobile" type="string">
+  Phone number
+</ParamField>
+
+<ParamField body="linkedinUrl" type="string">
+  LinkedIn profile URL
+</ParamField>
+
+<ParamField body="assignedRepId" type="string">
+  Assigned rep ID (non-admins can only assign to themselves)
+</ParamField>
+
+<ParamField body="status" type="string">
+  Status (default: `prospect`)
+</ParamField>
+
+<ParamField body="hasActiveDeal" type="boolean">
+  Has active deal
+</ParamField>
+
+<ParamField body="isRepeatGuest" type="boolean">
+  Is repeat guest
+</ParamField>
+
+<ParamField body="notes" type="string">
+  Notes
+</ParamField>
+
+<ParamField body="brandKitUrl" type="string">
+  Brand kit URL
+</ParamField>
+
+<ParamField body="podcastScheduledAt" type="string">
+  Scheduled date/time (ISO 8601)
+</ParamField>
+
+<ResponseField name="guest" type="object">
+  Created guest object
+</ResponseField>
+<ResponseField name="synced" type="boolean">
+  Whether guest was synced to Sanity (for booked+ statuses)
+</ResponseField>
+<ResponseField name="syncError" type="string">
+  Sync error if any
+</ResponseField>
+
+### Error codes
+
+- `UNAUTHORIZED` - Authentication required
+- `INVALID_INPUT` - Missing or invalid parameters
+- `FORBIDDEN` - Non-admins can only assign to themselves
+- `DB_ERROR` - Database error
+
+## Update guest
+
+Update guest details.
+
+```bash PATCH /api/guests/:id
+curl -X PATCH https://api.youvebeenheard.com/api/guests/abc123 \
+  -H "Cookie: access_token=..." \
+  -H "Content-Type: application/json" \
+  -d '{"status": "booked", "podcastScheduledAt": "2024-02-15T10:00:00Z"}'
+```
+
+**Authentication:** Required
+
+Accepts the same fields as create. When status changes from `prospect` to `booked` or later, the guest is automatically synced to Sanity.
+
+<ResponseField name="guest" type="object">
+  Updated guest object
+</ResponseField>
+<ResponseField name="synced" type="boolean">
+  Whether sync occurred
+</ResponseField>
+<ResponseField name="syncError" type="string">
+  Sync error if any
+</ResponseField>
+
+### Error codes
+
+- `UNAUTHORIZED` - Authentication required
+- `NOT_FOUND` - Guest not found
+- `INVALID_INPUT` - Invalid parameters
+- `FORBIDDEN` - Non-admins can only assign to themselves
+- `DB_ERROR` - Database error
+
+## Delete guest
+
+Delete a guest (admin only).
+
+```bash DELETE /api/guests/:id
+curl -X DELETE https://api.youvebeenheard.com/api/guests/abc123 \
+  -H "Cookie: access_token=..."
+```
+
+**Authentication:** Admin required
+
+### Error codes
+
+- `UNAUTHORIZED` - Authentication required
+- `FORBIDDEN` - Only admins can delete guests
+- `NOT_FOUND` - Guest not found
+- `DB_ERROR` - Database error
+
+## Sync guest to Sanity
+
+Manually trigger Sanity sync (admin only).
+
+```bash POST /api/guests/:id/sync
+curl -X POST https://api.youvebeenheard.com/api/guests/abc123/sync \
+  -H "Cookie: access_token=..."
+```
+
+**Authentication:** Admin required
+
+<ResponseField name="synced" type="boolean">
+  Sync success
+</ResponseField>
+<ResponseField name="syncedAt" type="string">
+  Sync timestamp
+</ResponseField>
+
+### Error codes
+
+- `UNAUTHORIZED` - Authentication required
+- `FORBIDDEN` - Only admins can sync
+- `NOT_FOUND` - Guest not found
+- `SYNC_FAILED` - Sync failed
+- `DB_ERROR` - Database error
+
+## Enrich from LinkedIn
+
+Fetch LinkedIn profile data for a guest.
+
+```bash POST /api/guests/:id/enrich-linkedin
+curl -X POST https://api.youvebeenheard.com/api/guests/abc123/enrich-linkedin \
+  -H "Cookie: access_token=..."
+```
+
+**Authentication:** Required
+
+Requires the guest to have a `linkedin_url` set. Fetches headline, about, company, followers, and optionally generates an AI summary.
+
+<ResponseField name="guest" type="object">
+  Updated guest with LinkedIn data
+</ResponseField>
+<ResponseField name="enriched" type="boolean">
+  Enrichment success
+</ResponseField>
+<ResponseField name="linkedinData" type="object">
+  Raw LinkedIn data
+</ResponseField>
+<ResponseField name="aiSummary" type="string">
+  AI-generated profile summary (if Gemini API configured)
+</ResponseField>
+
+### Error codes
+
+- `UNAUTHORIZED` - Authentication required
+- `NOT_FOUND` - Guest not found
+- `VALIDATION_ERROR` - Guest has no LinkedIn URL
+- `CONFIG_ERROR` - RapidAPI key not configured
+- `ENRICHMENT_FAILED` - Failed to fetch LinkedIn data
+- `ERROR` - Server error

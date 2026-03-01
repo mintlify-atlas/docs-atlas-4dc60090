@@ -1,0 +1,104 @@
+---
+title: Leaderboard
+description: Endpoints for viewing team rankings and performance
+---
+
+Leaderboards display rankings by daily, weekly, and monthly points.
+
+## Daily leaderboard
+
+Get today's rankings.
+
+```bash GET /api/leaderboard/daily
+curl https://api.youvebeenheard.com/api/leaderboard/daily \
+  -H "Cookie: access_token=..."
+```
+
+**Authentication:** Required
+
+<ResponseField name="period" type="string">
+  Period type (`daily`)
+</ResponseField>
+<ResponseField name="startDate" type="string">
+  Period start date (YYYY-MM-DD)
+</ResponseField>
+<ResponseField name="endDate" type="string">
+  Period end date
+</ResponseField>
+<ResponseField name="rankings" type="array">
+  Array of leaderboard entries
+  <ResponseField name="rank" type="number">
+    Current rank
+  </ResponseField>
+  <ResponseField name="userId" type="string">
+    User ID
+  </ResponseField>
+  <ResponseField name="name" type="string">
+    User name
+  </ResponseField>
+  <ResponseField name="avatarUrl" type="string">
+    Avatar URL
+  </ResponseField>
+  <ResponseField name="totalPoints" type="number">
+    Total points
+  </ResponseField>
+  <ResponseField name="activitiesCount" type="number">
+    Activities logged
+  </ResponseField>
+  <ResponseField name="streak" type="number">
+    Current streak
+  </ResponseField>
+  <ResponseField name="targetsHit" type="number">
+    Targets met
+  </ResponseField>
+  <ResponseField name="isCurrentUser" type="boolean">
+    Whether this is the authenticated user
+  </ResponseField>
+</ResponseField>
+<ResponseField name="currentUserRank" type="number">
+  Your current rank
+</ResponseField>
+<ResponseField name="totalParticipants" type="number">
+  Total participants
+</ResponseField>
+
+### Error codes
+
+- `UNAUTHORIZED` - Authentication required
+- `DB_ERROR` - Database error
+
+## Weekly leaderboard
+
+Get this week's rankings.
+
+```bash GET /api/leaderboard/weekly
+curl https://api.youvebeenheard.com/api/leaderboard/weekly \
+  -H "Cookie: access_token=..."
+```
+
+**Authentication:** Required
+
+Returns the same structure as the daily leaderboard, with `period: "weekly"` and aggregated weekly data.
+
+### Error codes
+
+- `UNAUTHORIZED` - Authentication required
+- `DB_ERROR` - Database error
+
+## Monthly leaderboard
+
+Get this month's rankings.
+
+```bash GET /api/leaderboard/monthly
+curl https://api.youvebeenheard.com/api/leaderboard/monthly \
+  -H "Cookie: access_token=..."
+```
+
+**Authentication:** Required
+
+Returns the same structure as the daily leaderboard, with `period: "monthly"` and aggregated monthly data.
+
+### Error codes
+
+- `UNAUTHORIZED` - Authentication required
+- `DB_ERROR` - Database error

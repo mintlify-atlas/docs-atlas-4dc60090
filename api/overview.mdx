@@ -1,0 +1,128 @@
+---
+title: API overview
+description: Introduction to the Pulse API, base URLs, and getting started
+---
+
+The Pulse API is a RESTful API built on Cloudflare Workers that powers the Pulse sales activity tracking platform. It provides endpoints for tracking activities, managing leaderboards, and accessing team analytics.
+
+## Base URLs
+
+The API is available at different URLs depending on your environment:
+
+<CodeGroup>
+```text Production
+https://api.youvebeenheard.com
+```
+
+```text Development
+http://localhost:8787
+```
+</CodeGroup>
+
+## Request format
+
+All API requests use JSON for request and response bodies. Include the `Content-Type: application/json` header in requests with a body.
+
+```bash
+curl https://api.youvebeenheard.com/api/activities \
+  -H "Content-Type: application/json" \
+  -H "Cookie: access_token=YOUR_TOKEN"
+```
+
+## Response format
+
+All API responses follow a consistent structure with a `success` boolean and either `data` or `error` fields.
+
+### Success response
+
+<ResponseField name="success" type="boolean" required>
+  Always `true` for successful requests
+</ResponseField>
+
+<ResponseField name="data" type="object" required>
+  The response payload, structure varies by endpoint
+</ResponseField>
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "123e4567-e89b-12d3-a456-426614174000",
+    "type": "linkedin_connection",
+    "points": 5
+  }
+}
+```
+
+### Error response
+
+<ResponseField name="success" type="boolean" required>
+  Always `false` for error responses
+</ResponseField>
+
+<ResponseField name="error" type="object" required>
+  Error details
+  
+  <ResponseField name="code" type="string" required>
+    Machine-readable error code
+  </ResponseField>
+  
+  <ResponseField name="message" type="string" required>
+    Human-readable error message
+  </ResponseField>
+</ResponseField>
+
+```json
+{
+  "success": false,
+  "error": {
+    "code": "INVALID_CREDENTIALS",
+    "message": "Invalid email or password"
+  }
+}
+```
+
+## CORS and security
+
+The API implements CORS to allow cross-origin requests from approved domains. All responses include security headers:
+
+- `X-Content-Type-Options: nosniff`
+- `X-Frame-Options: DENY`
+- `X-XSS-Protection: 1; mode=block`
+- `Strict-Transport-Security: max-age=31536000`
+
+## Health check
+
+You can verify API availability using the health check endpoint:
+
+```bash
+curl https://api.youvebeenheard.com/api/health
+```
+
+```json
+{
+  "success": true,
+  "data": {
+    "status": "ok",
+    "environment": "production"
+  }
+}
+```
+
+The health check endpoint does not require authentication and is not rate limited.
+
+## Available resources
+
+The API provides endpoints for:
+
+- **Authentication** - Login, logout, token refresh, password management
+- **Activities** - Log and retrieve sales activities
+- **Leaderboard** - View rankings and standings
+- **Team** - Access team member data and live activity feed
+- **Goals** - Manage personal and team goals
+- **Badges** - View earned badges and achievements
+- **Challenges** - Participate in team challenges
+- **Analytics** - Access detailed performance metrics
+- **Admin** - Administrative functions (admin role required)
+
+See the sidebar for detailed endpoint documentation.

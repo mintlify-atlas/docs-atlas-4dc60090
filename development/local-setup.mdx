@@ -1,0 +1,209 @@
+---
+title: Local setup
+description: Set up your local development environment for Pulse
+---
+
+This guide walks you through setting up Pulse for local development on your machine.
+
+## Prerequisites
+
+Before you begin, ensure you have the following installed:
+
+- **Node.js 18+** - JavaScript runtime
+- **npm** - Package manager (comes with Node.js)
+- **Cloudflare account** - For Workers and D1 database access
+- **Wrangler CLI** - Cloudflare's development tool
+
+<Steps>
+
+### Install Wrangler CLI
+
+Install Wrangler globally to interact with Cloudflare services:
+
+<CodeGroup>
+
+```bash npm
+npm install -g wrangler
+```
+
+```bash yarn
+yarn global add wrangler
+```
+
+```bash pnpm
+pnpm add -g wrangler
+```
+
+</CodeGroup>
+
+### Clone and install dependencies
+
+Clone the repository and install project dependencies:
+
+```bash
+git clone <repo-url>
+cd ybh-sales-platform
+npm install
+```
+
+### Authenticate with Cloudflare
+
+Log in to your Cloudflare account through Wrangler:
+
+```bash
+wrangler login
+```
+
+This opens your browser to authenticate. Once complete, Wrangler can access your Cloudflare resources.
+
+### Configure environment variables
+
+Create a `.dev.vars` file in the project root for backend secrets:
+
+```env .dev.vars
+JWT_SECRET=your-256-bit-secret-here-generate-with-openssl
+JWT_REFRESH_SECRET=another-256-bit-secret-here
+ENVIRONMENT=development
+```
+
+Generate secure JWT secrets using OpenSSL:
+
+```bash
+openssl rand -base64 32
+```
+
+Run this command twice to generate both `JWT_SECRET` and `JWT_REFRESH_SECRET`.
+
+<Note>
+The `.dev.vars` file is gitignored and contains sensitive secrets. Never commit this file to version control.
+</Note>
+
+### Set up the database
+
+Create and initialize the local D1 database:
+
+```bash
+# Run migrations to create tables and seed data
+npm run db:migrate:local
+```
+
+This creates a local SQLite database and applies the initial schema from `migrations/0001_init.sql`.
+
+### Start the development servers
+
+Pulse requires two servers running simultaneously:
+
+**Terminal 1 - Frontend (Vite):**
+
+```bash
+npm run dev
+```
+
+This starts the React frontend at `http://localhost:5173`.
+
+**Terminal 2 - Backend (Cloudflare Worker):**
+
+```bash
+npm run worker:dev
+```
+
+This starts the API Worker at `http://localhost:8787`.
+
+<Info>
+The Vite dev server proxies `/api` requests to the Worker, so the frontend can call `/api/auth/login` and it routes to `http://localhost:8787/api/auth/login`.
+</Info>
+
+### Verify the setup
+
+Open `http://localhost:5173` in your browser. You should see the Pulse login page.
+
+Log in with the default admin credentials:
+
+- **Email:** `greg@popularit.net`
+- **Password:** `pulse123`
+
+</Steps>
+
+## Project structure
+
+Understanding the codebase layout helps you navigate effectively:
+
+```
+ybh-sales-platform/
+├── src/                    # Frontend React application
+│   ├── components/         # Reusable UI components
+│   ├── pages/              # Route page components
+│   ├── hooks/              # Custom React hooks (React Query)
+│   ├── stores/             # Zustand state management
+│   ├── lib/                # Utilities (API client, types, auth)
+│   └── styles/             # CSS and Tailwind configuration
+├── workers/                # Backend Cloudflare Worker
+│   └── api/
+│       ├── routes/         # API endpoint handlers
+│       └── utils/          # Auth, validation, rate limiting
+├── migrations/             # D1 database migrations
+├── public/                 # Static assets
+├── .dev.vars               # Local environment secrets (gitignored)
+├── wrangler.toml           # Cloudflare Worker configuration
+├── vite.config.ts          # Vite build configuration
+└── package.json            # Dependencies and scripts
+```
+
+## Available scripts
+
+Common development commands:
+
+| Command | Description |
+|---------|-------------|
+| `npm run dev` | Start frontend dev server (port 5173) |
+| `npm run worker:dev` | Start backend Worker (port 8787) |
+| `npm run build` | Build frontend for production |
+| `npm run lint` | Run ESLint on the codebase |
+| `npm test` | Run all tests once |
+| `npm test:watch` | Run tests in watch mode |
+| `npm test:ui` | Open Vitest UI dashboard |
+| `npm run db:migrate:local` | Run database migrations locally |
+| `npm run db:migrate:prod` | Run migrations in production |
+
+## Troubleshooting
+
+### Port already in use
+
+If port 5173 or 8787 is already in use, kill the process:
+
+```bash
+# Find the process using the port
+lsof -ti:5173 | xargs kill -9
+lsof -ti:8787 | xargs kill -9
+```
+
+### Database not found
+
+If you see database errors, ensure migrations have run:
+
+```bash
+npm run db:migrate:local
+```
+
+### CORS errors
+
+Local development uses Vite's proxy to avoid CORS issues. If you see CORS errors, verify:
+
+1. Both servers are running (frontend and Worker)
+2. The frontend is accessing `/api` (not `http://localhost:8787/api`)
+3. Check `vite.config.ts` proxy configuration
+
+### JWT secret errors
+
+Ensure your `.dev.vars` file has valid JWT secrets (at least 32 characters each).
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Code conventions" icon="code" href="/development/code-conventions">
+    Learn the TypeScript and React patterns used in Pulse
+  </Card>
+  <Card title="State management" icon="database" href="/development/state-management">
+    Understand how React Query and Zustand work together
+  </Card>
+</CardGroup>

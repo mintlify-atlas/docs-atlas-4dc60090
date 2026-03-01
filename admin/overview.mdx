@@ -1,0 +1,145 @@
+---
+title: Admin panel overview
+description: Learn about admin capabilities and how to access the admin panel
+---
+
+The admin panel provides you with complete control over Pulse platform configuration, user management, and system oversight. Only users with the `admin` role can access these features.
+
+## Accessing the admin panel
+
+Navigate to `/admin` in Pulse to access the admin dashboard. If you don't have admin privileges, you'll receive a 403 Forbidden error.
+
+<Warning>
+All admin routes require authentication **and** the `admin` role. Regular sales reps cannot access admin features.
+</Warning>
+
+## Admin capabilities
+
+The admin panel gives you control over:
+
+### User management
+
+Create, edit, deactivate, and permanently delete user accounts. You can also:
+- Reset user passwords
+- Change user roles (rep or admin)
+- Send account setup emails to new users
+- View individual user activity history
+
+### Activity configuration
+
+Configure point values and targets for all activity types:
+- Points per unit (e.g., 5 points per LinkedIn reply)
+- Daily, weekly, and monthly targets
+- Enable or disable specific activity types
+
+### Bonus multipliers
+
+Manage bonus point systems:
+- Streak bonuses (percentage increase per consecutive day)
+- Target hit bonuses (fixed point rewards)
+- First logger bonus (reward for first activity of the day)
+
+### Point adjustments
+
+Manually add or deduct points from users:
+- Award bonus points for special achievements
+- Correct errors or system issues
+- All adjustments require a reason and are logged in the audit trail
+
+### Challenge management
+
+Create and manage team challenges:
+- Weekly activity-based challenges
+- Custom target quantities and bonus points
+- Track participation and completion rates
+
+### Audit logs
+
+View a complete history of all administrative actions:
+- User creation and modifications
+- Configuration changes
+- Point adjustments
+- Filterable by action type and date range
+
+## Admin dashboard stats
+
+The admin dashboard displays real-time statistics:
+
+<ParamField path="totalUsers" type="number">
+  Total number of user accounts in the system
+</ParamField>
+
+<ParamField path="activeUsers" type="number">
+  Users with `is_active = true`
+</ParamField>
+
+<ParamField path="activeToday" type="number">
+  Number of users who logged activity today
+</ParamField>
+
+<ParamField path="totalPointsToday" type="number">
+  Team-wide points earned today
+</ParamField>
+
+<ParamField path="recentAuditEntries" type="number">
+  Audit log entries from the last 7 days
+</ParamField>
+
+## Role-based access
+
+Pulse uses two user roles:
+
+| Role | Description | Access |
+|------|-------------|--------|
+| `rep` | Sales representative | Dashboard, activity logging, leaderboard, personal stats |
+| `admin` | Administrator | All rep features + admin panel |
+
+<Info>
+Admins can perform all regular user actions in addition to administrative tasks. You don't need a separate rep account.
+</Info>
+
+## Database schema
+
+Admin actions interact with these key tables:
+
+```sql
+-- User accounts
+CREATE TABLE users (
+    id TEXT PRIMARY KEY,
+    email TEXT UNIQUE NOT NULL,
+    password_hash TEXT NOT NULL,
+    name TEXT NOT NULL,
+    role TEXT CHECK(role IN ('rep', 'admin')),
+    is_active BOOLEAN DEFAULT TRUE,
+    current_streak INTEGER DEFAULT 0,
+    longest_streak INTEGER DEFAULT 0,
+    created_by TEXT REFERENCES users(id)
+);
+
+-- Audit trail
+CREATE TABLE audit_log (
+    id TEXT PRIMARY KEY,
+    admin_id TEXT NOT NULL REFERENCES users(id),
+    action TEXT NOT NULL,
+    entity_type TEXT,
+    entity_id TEXT,
+    old_value TEXT,
+    new_value TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+```
+
+## API endpoints
+
+All admin API routes are prefixed with `/api/admin/` and require admin authentication:
+
+- `GET /api/admin/stats` - Dashboard statistics
+- `GET /api/admin/users` - List all users
+- `POST /api/admin/users` - Create new user
+- `PATCH /api/admin/users/:id` - Update user
+- `DELETE /api/admin/users/:id` - Deactivate user
+- `GET /api/admin/config/activities` - Activity configuration
+- `GET /api/admin/config/bonuses` - Bonus multipliers
+- `GET /api/admin/audit` - Audit log entries
+
+See individual admin guide pages for detailed endpoint documentation.

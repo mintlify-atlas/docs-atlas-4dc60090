@@ -1,0 +1,135 @@
+---
+title: Deployment overview
+description: Learn how Pulse is deployed on Cloudflare's edge computing platform
+---
+
+Pulse is a fully serverless application deployed on Cloudflare's edge computing infrastructure. The platform consists of three main components that work together to deliver a fast, globally distributed experience.
+
+## Architecture
+
+The Pulse deployment follows a modern serverless architecture:
+
+```
+Cloudflare Pages (Frontend)
+        ↓
+Cloudflare Workers (API)
+        ↓
+Cloudflare D1 (Database)
+```
+
+### Frontend (Cloudflare Pages)
+
+The React single-page application is built with Vite and deployed to Cloudflare Pages. Pages provides:
+
+- Global CDN distribution with edge caching
+- Automatic HTTPS with custom domains
+- Zero-config deployments from Git or CLI
+- Preview deployments for branches
+
+**Live URL**: `https://pulse.youvebeenheard.com`
+
+**Cloudflare URL**: `https://pulse-ybh.pages.dev`
+
+### API (Cloudflare Workers)
+
+The backend API runs on Cloudflare Workers, executing at the edge in over 300 cities worldwide. Workers provide:
+
+- Serverless compute with sub-millisecond cold starts
+- Automatic scaling with no configuration
+- Built-in request routing and middleware
+- Direct binding to D1 databases
+
+**Live URL**: `https://api.youvebeenheard.com`
+
+**Cloudflare URL**: `https://pulse-api.phil-e23.workers.dev`
+
+### Database (Cloudflare D1)
+
+D1 is Cloudflare's edge-native SQL database built on SQLite. It provides:
+
+- Low-latency reads from edge locations
+- Strong consistency for writes
+- SQL compatibility with SQLite syntax
+- Automatic backups and point-in-time recovery
+
+**Database name**: `pulse_db`
+
+## Deployment workflow
+
+Deployments are independent for each component:
+
+<Steps>
+  <Step title="Set environment secrets">
+    Configure JWT secrets and API keys in Cloudflare (first-time setup only).
+  </Step>
+  
+  <Step title="Run database migrations">
+    Apply any new SQL migrations to the D1 database.
+  </Step>
+  
+  <Step title="Deploy the API">
+    Deploy the Worker to Cloudflare's edge network.
+  </Step>
+  
+  <Step title="Deploy the frontend">
+    Build the React app and deploy to Cloudflare Pages.
+  </Step>
+</Steps>
+
+## Environment separation
+
+Pulse uses two environments:
+
+### Local development
+
+- Frontend runs on `localhost:5173` via Vite dev server
+- API runs on `localhost:8787` via Wrangler dev mode
+- Database uses local D1 instance (SQLite file)
+- Secrets stored in `.dev.vars` file
+
+### Production
+
+- Frontend deployed to Cloudflare Pages
+- API deployed to Cloudflare Workers
+- Database uses remote D1 instance
+- Secrets stored in Cloudflare environment variables
+
+## Custom domains
+
+Pulse uses custom domains configured in Cloudflare:
+
+- **Frontend**: `pulse.youvebeenheard.com` → `pulse-ybh.pages.dev`
+- **API**: `api.youvebeenheard.com` → `pulse-api.phil-e23.workers.dev`
+- **Docs**: `pulseguide.youvebeenheard.com` → `pulse-guide-d9t.pages.dev`
+
+Domains are managed through Cloudflare DNS with automatic SSL certificate provisioning.
+
+## Key benefits
+
+This architecture provides several advantages:
+
+- **Global performance**: Assets and API served from edge locations nearest to users
+- **Zero infrastructure**: No servers to manage or scale
+- **Cost efficiency**: Pay only for requests, no idle capacity costs
+- **Automatic scaling**: Handles traffic spikes without configuration
+- **High availability**: Built-in redundancy and failover across Cloudflare's network
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Environment setup" icon="key" href="/deployment/environment-setup">
+    Configure secrets and environment variables
+  </Card>
+  
+  <Card title="Database migrations" icon="database" href="/deployment/database-migrations">
+    Run and manage D1 migrations
+  </Card>
+  
+  <Card title="Deploy Workers" icon="code" href="/deployment/cloudflare-workers">
+    Deploy the API to Cloudflare Workers
+  </Card>
+  
+  <Card title="Deploy Pages" icon="globe" href="/deployment/cloudflare-pages">
+    Deploy the frontend to Cloudflare Pages
+  </Card>
+</CardGroup>

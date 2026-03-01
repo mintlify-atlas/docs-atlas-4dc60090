@@ -1,0 +1,502 @@
+---
+title: Tech stack
+description: Technology choices and dependencies for the Pulse platform
+---
+
+Pulse is built with modern, edge-first technologies optimized for performance and developer experience.
+
+## Infrastructure
+
+### Cloudflare Pages
+
+**Frontend hosting**
+
+- **What**: Static site hosting on Cloudflare's global CDN
+- **Why**: Zero-config deployment, automatic HTTPS, instant global distribution
+- **Docs**: [Cloudflare Pages](https://developers.cloudflare.com/pages/)
+
+**Features used:**
+- Automatic deployments from Git
+- Preview deployments for branches
+- Edge caching with long TTLs
+- Custom domains with SSL
+
+### Cloudflare Workers
+
+**API backend**
+
+- **What**: Serverless JavaScript runtime at the edge (V8 isolates)
+- **Why**: Sub-10ms latency globally, no cold starts, scales automatically
+- **Docs**: [Cloudflare Workers](https://developers.cloudflare.com/workers/)
+
+**Features used:**
+- Custom routing with pattern matching
+- Environment variables and secrets
+- D1 database binding
+- HttpOnly cookie handling
+
+### Cloudflare D1
+
+**Database**
+
+- **What**: Distributed SQLite database at the edge
+- **Why**: Familiar SQL, serverless, built-in replication, low latency
+- **Docs**: [Cloudflare D1](https://developers.cloudflare.com/d1/)
+
+**Characteristics:**
+- SQLite 3.x engine
+- Parameterized query API
+- Migration via Wrangler CLI
+- Automatic backups
+
+## Frontend stack
+
+### React 18
+
+**UI framework**
+
+- **Version**: `^18.3.1`
+- **Why**: Industry-standard, excellent ecosystem, concurrent features
+- **Docs**: [React](https://react.dev/)
+
+**Features used:**
+- Functional components with hooks
+- Suspense for code splitting
+- Concurrent rendering for smooth animations
+
+### TypeScript 5.6
+
+**Type system**
+
+- **Version**: `~5.6.2`
+- **Why**: Catch errors at compile time, better IDE support, safer refactoring
+- **Config**: Strict mode enabled in `tsconfig.json`
+
+**Conventions:**
+- No `any` types (use `unknown` if needed)
+- Explicit return types on functions
+- Interface for objects, type for unions
+
+### Vite 5
+
+**Build tool**
+
+- **Version**: `^5.4.10`
+- **Why**: Instant dev server, fast HMR, optimized production builds
+- **Docs**: [Vite](https://vitejs.dev/)
+
+**Plugins:**
+- `@vitejs/plugin-react` - React Fast Refresh
+
+**Build output:**
+- ES modules for modern browsers
+- Code splitting by route
+- CSS extraction and minification
+
+### TailwindCSS 3
+
+**Styling framework**
+
+- **Version**: `^3.4.14`
+- **Why**: Utility-first, consistent design system, small production bundle
+- **Docs**: [Tailwind](https://tailwindcss.com/)
+
+**Customizations:**
+
+See `tailwind.config.js` for YBH brand colors:
+
+```javascript
+colors: {
+  'ybh-yellow': '#D5B800',
+  'ybh-orange': '#E87B07',
+  'ybh-red': '#E63E17',
+  'ybh-bg-primary': '#06080C',
+  'ybh-text-primary': '#FAF7F3',
+  // ... more brand tokens
+}
+```
+
+**Fonts:**
+- Display: Bebas Neue (headlines)
+- Body: Outfit (UI text)
+
+### React Router 6
+
+**Client-side routing**
+
+- **Version**: `^6.28.0`
+- **Why**: Declarative routing, nested routes, data loading
+- **Docs**: [React Router](https://reactrouter.com/)
+
+**Routes:**
+
+```typescript
+<Route path="/" element={<Navigate to="/dashboard" />} />
+<Route path="/login" element={<LoginPage />} />
+<Route element={<AuthenticatedLayout />}>
+  <Route path="/dashboard" element={<DashboardPage />} />
+  <Route path="/team" element={<TeamPage />} />
+  <Route path="/leaderboard" element={<LeaderboardPage />} />
+  <Route path="/admin/*" element={<AdminRoutes />} />
+</Route>
+```
+
+### TanStack Query 5
+
+**Server state management**
+
+- **Version**: `^5.59.0`
+- **Why**: Automatic caching, background refetching, optimistic updates
+- **Docs**: [TanStack Query](https://tanstack.com/query/latest)
+
+**Usage pattern:**
+
+```typescript
+const { data, isLoading, error } = useQuery({
+  queryKey: ['activities', userId, date],
+  queryFn: () => api.activities.getByDate(userId, date),
+  staleTime: 30000,
+  refetchInterval: 60000,
+});
+```
+
+**Query keys:**
+- `['auth', 'me']` - Current user
+- `['activities', date]` - Activities for a date
+- `['leaderboard', period]` - Rankings (daily/weekly/monthly)
+- `['team', 'live']` - Real-time team feed
+
+### Zustand 5
+
+**UI state management**
+
+- **Version**: `^5.0.1`
+- **Why**: Simple, minimal boilerplate, no Context Provider hell
+- **Docs**: [Zustand](https://zustand-demo.pmnd.rs/)
+
+**Stores:**
+
+```typescript
+// stores/ui.store.ts
+interface UIStore {
+  sidebarOpen: boolean;
+  toggleSidebar: () => void;
+}
+
+// stores/toast.store.ts
+interface ToastStore {
+  toasts: Toast[];
+  showToast: (message: string, type: 'success' | 'error') => void;
+}
+
+// stores/celebration.store.ts
+interface CelebrationStore {
+  show: boolean;
+  trigger: (type: 'streak' | 'milestone' | 'first') => void;
+}
+```
+
+**Rule**: Never duplicate server state in Zustand. Use TanStack Query for all API data.
+
+### Lucide React
+
+**Icon library**
+
+- **Version**: `^0.460.0`
+- **Why**: Lightweight, consistent design, tree-shakable
+- **Docs**: [Lucide](https://lucide.dev/)
+
+**Usage:**
+
+```typescript
+import { Trophy, Send, MessageCircle } from 'lucide-react';
+
+<Trophy className="w-6 h-6 text-ybh-yellow" />
+```
+
+All activity types use Lucide icon names (stored in `activity_types.icon` column).
+
+### Recharts 3
+
+**Data visualization**
+
+- **Version**: `^3.5.1`
+- **Why**: React-native, composable charts, responsive
+- **Docs**: [Recharts](https://recharts.org/)
+
+**Used for:**
+- Weekly activity trends (line charts)
+- Category breakdowns (bar charts)
+- Progress rings (radial charts)
+
+### Tiptap 3
+
+**Rich text editor**
+
+- **Version**: `^3.15.3` (core + extensions)
+- **Why**: Headless editor, extensible, great UX
+- **Docs**: [Tiptap](https://tiptap.dev/)
+
+**Used for:**
+- Activity notes
+- Guest profiles (podcast management)
+- Lead notes (sales tracking)
+
+**Extensions:**
+- `@tiptap/starter-kit` - Basic formatting
+- `@tiptap/extension-placeholder` - Placeholder text
+
+## Backend stack
+
+### Node.js compatibility
+
+**Cloudflare Workers runtime**
+
+- **Compatibility**: `nodejs_compat` flag in `wrangler.toml`
+- **Why**: Use Node.js APIs (crypto, Buffer) in Workers
+
+**Available APIs:**
+- `crypto` - bcrypt password hashing
+- `Buffer` - Binary data handling
+- `TextEncoder/Decoder` - String encoding
+
+### JWT (jsonwebtoken via Web Crypto API)
+
+**Authentication**
+
+- **Method**: Manual JWT signing with Web Crypto API
+- **Why**: No external dependencies, Workers-native
+
+**Token structure:**
+
+```typescript
+// Access token (15 min)
+{
+  sub: user.id,
+  email: user.email,
+  role: user.role,
+  exp: Date.now() + 15 * 60 * 1000
+}
+
+// Refresh token (7 days)
+{
+  sub: user.id,
+  type: 'refresh',
+  exp: Date.now() + 7 * 24 * 60 * 60 * 1000
+}
+```
+
+### bcrypt (via @cloudflare/workers-types)
+
+**Password hashing**
+
+- **Implementation**: Workers-compatible bcrypt
+- **Cost factor**: 10 (good balance of security and performance)
+
+```typescript
+import bcrypt from 'bcryptjs'; // Workers-compatible version
+
+const hash = await bcrypt.hash(password, 10);
+const valid = await bcrypt.compare(password, hash);
+```
+
+## Development tools
+
+### Wrangler 3
+
+**Cloudflare CLI**
+
+- **Version**: `^3.86.0`
+- **Why**: Deploy Workers, manage D1, handle secrets
+- **Docs**: [Wrangler](https://developers.cloudflare.com/workers/wrangler/)
+
+**Commands:**
+
+```bash
+wrangler dev                     # Local Worker dev server
+wrangler deploy                  # Deploy Worker to Cloudflare
+wrangler d1 execute pulse_db     # Run SQL migrations
+wrangler secret put JWT_SECRET   # Set production secrets
+```
+
+### Vitest 4
+
+**Testing framework**
+
+- **Version**: `^4.0.15`
+- **Why**: Vite-native, fast, Jest-compatible API
+- **Docs**: [Vitest](https://vitest.dev/)
+
+**Configuration:**
+
+```typescript
+// vite.config.ts
+export default defineConfig({
+  test: {
+    globals: true,
+    environment: 'jsdom',
+    setupFiles: './src/test/setup.ts',
+  },
+});
+```
+
+### Testing Library
+
+**React testing utilities**
+
+- **Version**: `^16.3.0` (react), `^6.9.1` (jest-dom)
+- **Why**: Test user behavior, not implementation details
+- **Docs**: [Testing Library](https://testing-library.com/)
+
+**Example:**
+
+```typescript
+import { render, screen } from '@testing-library/react';
+import { expect, test } from 'vitest';
+
+test('renders leaderboard', () => {
+  render(<Leaderboard />);
+  expect(screen.getByText('Top Performers')).toBeInTheDocument();
+});
+```
+
+### ESLint
+
+**Linting**
+
+- **Config**: Default React + TypeScript rules
+- **Command**: `npm run lint`
+
+**Rules enforced:**
+- No unused variables
+- No `console.log` (except in dev)
+- Explicit function return types
+
+## Package management
+
+### npm
+
+**Package manager**
+
+- **Lockfile**: `package-lock.json` (commit to repo)
+- **Registry**: Default npm registry
+
+**Scripts:**
+
+```json
+{
+  "dev": "vite",
+  "build": "tsc -b && vite build",
+  "worker:dev": "wrangler dev workers/api/index.ts --local",
+  "worker:deploy": "wrangler deploy workers/api/index.ts",
+  "db:migrate:local": "wrangler d1 execute pulse_db --local --file=./migrations/0001_init.sql",
+  "test": "vitest run",
+  "lint": "eslint ."
+}
+```
+
+## Production dependencies
+
+**Complete list from `package.json`:**
+
+```json
+{
+  "dependencies": {
+    "@tanstack/react-query": "^5.59.0",
+    "@tiptap/extension-placeholder": "^3.15.3",
+    "@tiptap/pm": "^3.15.3",
+    "@tiptap/react": "^3.15.3",
+    "@tiptap/starter-kit": "^3.15.3",
+    "lucide-react": "^0.460.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^6.28.0",
+    "recharts": "^3.5.1",
+    "zustand": "^5.0.1"
+  }
+}
+```
+
+**Total production bundle size:** ~180KB gzipped (frontend only)
+
+## Development dependencies
+
+```json
+{
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20241106.0",
+    "@testing-library/jest-dom": "^6.9.1",
+    "@testing-library/react": "^16.3.0",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.3",
+    "@vitest/ui": "^4.0.15",
+    "autoprefixer": "^10.4.20",
+    "jsdom": "^27.3.0",
+    "postcss": "^8.4.47",
+    "tailwindcss": "^3.4.14",
+    "typescript": "~5.6.2",
+    "vite": "^5.4.10",
+    "vitest": "^4.0.15",
+    "wrangler": "^3.86.0"
+  }
+}
+```
+
+## Browser support
+
+**Target browsers:**
+
+- Chrome/Edge 90+
+- Firefox 88+
+- Safari 14+
+- Mobile Safari 14+
+- Chrome Android 90+
+
+**Rationale:** YBH is an internal tool for a small sales team. Modern browser features (ES modules, Web Crypto API) are assumed.
+
+**Transpilation:** None. Vite outputs native ES modules.
+
+## Alternatives considered
+
+### Why not Next.js?
+
+**Reason:** Overkill for a SPA. No need for SSR or server components. Vite is simpler and faster.
+
+### Why not Prisma?
+
+**Reason:** Cloudflare D1 uses raw SQL via Wrangler. Prisma doesn't support D1's query API.
+
+### Why not GraphQL?
+
+**Reason:** Small API surface. REST endpoints are simpler for a team of 5-10 users.
+
+### Why not Supabase/Firebase?
+
+**Reason:** Cloudflare stack is faster (edge compute), cheaper (included in Workers plan), and simpler (one vendor).
+
+## Upgrading dependencies
+
+To check for updates:
+
+```bash
+npm outdated
+```
+
+To upgrade (test thoroughly):
+
+```bash
+npm update           # Minor/patch updates
+npm install pkg@latest  # Major updates
+```
+
+**Critical dependencies to watch:**
+- `react` / `react-dom` - Major updates may break things
+- `@tanstack/react-query` - Check migration guides
+- `wrangler` - Cloudflare updates frequently
+
+## Related topics
+
+- [Architecture](/development/architecture) - How these technologies fit together
+- [Project structure](/development/project-structure) - Where code lives
+- [Database schema](/development/database-schema) - D1 table definitions

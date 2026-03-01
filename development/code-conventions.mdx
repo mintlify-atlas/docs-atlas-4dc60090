@@ -1,0 +1,376 @@
+---
+title: Code conventions
+description: TypeScript and React coding standards for the Pulse codebase
+---
+
+Pulse follows strict TypeScript and React conventions to maintain code quality and consistency. This guide documents the patterns and standards you must follow when contributing.
+
+## TypeScript conventions
+
+### Strict mode
+
+The project uses TypeScript strict mode with all checks enabled:
+
+```json tsconfig.json
+{
+  "compilerOptions": {
+    "strict": true,
+    "noImplicitAny": true,
+    "strictNullChecks": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitReturns": true
+  }
+}
+```
+
+### Type definitions
+
+Use `interface` for object shapes and `type` for unions, intersections, or primitives:
+
+```typescript
+// ✅ Good - interface for objects
+interface User {
+  id: string;
+  email: string;
+  name: string;
+  role: 'admin' | 'rep';
+}
+
+// ✅ Good - type for unions
+type LeaderboardPeriod = 'daily' | 'weekly' | 'monthly';
+
+// ✅ Good - type for complex types
+type UIStore = UIState & UIActions;
+```
+
+### Explicit return types
+
+Always declare return types on functions:
+
+```typescript
+// ✅ Good
+function calculatePoints(quantity: number, basePoints: number): number {
+  return quantity * basePoints;
+}
+
+// ❌ Bad - missing return type
+function calculatePoints(quantity: number, basePoints: number) {
+  return quantity * basePoints;
+}
+```
+
+### No any types
+
+Never use `any`. Use `unknown` when the type is truly unknown:
+
+```typescript
+// ✅ Good
+function parseJson(json: string): unknown {
+  return JSON.parse(json);
+}
+
+// ❌ Bad
+function parseJson(json: string): any {
+  return JSON.parse(json);
+}
+```
+
+### No non-null assertions
+
+Avoid the non-null assertion operator (`!`). Use type guards instead:
+
+```typescript
+// ✅ Good
+const user = users.find(u => u.id === userId);
+if (user) {
+  console.log(user.name);
+}
+
+// ❌ Bad
+const user = users.find(u => u.id === userId)!;
+console.log(user.name);
+```
+
+### Forbidden comments
+
+Never use type-checking suppression comments:
+
+```typescript
+// ❌ Forbidden
+// @ts-ignore
+// @ts-nocheck
+// @ts-expect-error
+```
+
+If TypeScript complains, fix the underlying type issue.
+
+## React conventions
+
+### Functional components only
+
+Use functional components with hooks. Never use class components:
+
+```tsx
+// ✅ Good
+export function ActivityCard({ activity }: { activity: Activity }) {
+  const [expanded, setExpanded] = useState(false);
+  
+  return (
+    <div className="card">
+      {/* ... */}
+    </div>
+  );
+}
+
+// ❌ Bad - no class components
+class ActivityCard extends React.Component {
+  // ...
+}
+```
+
+### Named exports
+
+Use named exports for components (except page components, which use default exports):
+
+```tsx
+// ✅ Good - components/ActivityCard.tsx
+export function ActivityCard({ activity }: Props) {
+  return <div>{activity.name}</div>;
+}
+
+// ✅ Good - pages/DashboardPage.tsx
+export default function DashboardPage() {
+  return <div>Dashboard</div>;
+}
+
+// ❌ Bad - default export for component
+export default function ActivityCard({ activity }: Props) {
+  return <div>{activity.name}</div>;
+}
+```
+
+### Component size limit
+
+Keep components under 150 lines. If a component grows beyond this, split it:
+
+```tsx
+// ✅ Good - split large component
+export function UserProfile({ user }: Props) {
+  return (
+    <div>
+      <UserHeader user={user} />
+      <UserStats user={user} />
+      <UserActivity user={user} />
+    </div>
+  );
+}
+
+function UserHeader({ user }: { user: User }) {
+  // ...
+}
+
+function UserStats({ user }: { user: User }) {
+  // ...
+}
+```
+
+### React Query for data fetching
+
+Use React Query hooks for all API calls. Never use `useEffect` with `fetch`:
+
+```tsx
+// ✅ Good
+export function LeaderboardPage() {
+  const { data, isLoading } = useLeaderboard('daily');
+  
+  if (isLoading) return <Spinner />;
+  
+  return <LeaderboardTable data={data} />;
+}
+
+// ❌ Bad - don't fetch in useEffect
+export function LeaderboardPage() {
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  
+  useEffect(() => {
+    fetch('/api/leaderboard')
+      .then(res => res.json())
+      .then(setData)
+      .finally(() => setLoading(false));
+  }, []);
+  
+  return <LeaderboardTable data={data} />;
+}
+```
+
+### Inline styles
+
+Never use inline styles except for dynamic values:
+
+```tsx
+// ✅ Good - dynamic value
+<div style={{ width: `${progress}%` }} />
+
+// ✅ Good - use Tailwind classes
+<div className="bg-slate-900 rounded-lg p-4" />
+
+// ❌ Bad - static inline styles
+<div style={{ backgroundColor: '#1e293b', borderRadius: '8px' }} />
+```
+
+## File naming conventions
+
+| File Type | Convention | Example |
+|-----------|------------|----------|
+| Components | PascalCase | `ActivityCard.tsx` |
+| Pages | PascalCase | `DashboardPage.tsx` |
+| Hooks | camelCase with `use` prefix | `useActivities.ts` |
+| Stores | camelCase with `.store` suffix | `toast.store.ts` |
+| Types | camelCase | `types.ts` |
+| API routes | kebab-case | `activity-types.ts` |
+| Tests | Same as source + `.test` | `ActivityCard.test.tsx` |
+
+## Path aliases
+
+Use path aliases to avoid relative import hell:
+
+```typescript
+// ✅ Good - use aliases
+import { useAuth } from '@lib/auth';
+import { ActivityCard } from '@components/dashboard/ActivityCard';
+import { useActivities } from '@hooks/useActivities';
+import { useToastStore } from '@stores/toast.store';
+
+// ❌ Bad - relative imports
+import { useAuth } from '../../../lib/auth';
+import { ActivityCard } from '../../components/dashboard/ActivityCard';
+```
+
+Available aliases:
+
+- `@/` → `src/`
+- `@components/` → `src/components/`
+- `@pages/` → `src/pages/`
+- `@hooks/` → `src/hooks/`
+- `@lib/` → `src/lib/`
+- `@stores/` → `src/stores/`
+
+## Forbidden patterns
+
+These patterns are explicitly forbidden in the codebase:
+
+### Console.log in production
+
+```typescript
+// ❌ Bad - don't leave console.log
+console.log('User data:', user);
+
+// ✅ Good - use proper logging if needed
+if (import.meta.env.DEV) {
+  console.log('User data:', user);
+}
+```
+
+### setTimeout for state sync
+
+```typescript
+// ❌ Bad - never use setTimeout for state
+setLoading(true);
+setTimeout(() => setLoading(false), 1000);
+
+// ✅ Good - use proper async/await
+setLoading(true);
+await fetchData();
+setLoading(false);
+```
+
+### Default exports (except pages)
+
+```typescript
+// ❌ Bad - components/Button.tsx
+export default function Button() {}
+
+// ✅ Good
+export function Button() {}
+```
+
+## Code formatting
+
+The project uses ESLint for linting. Run it before committing:
+
+```bash
+npm run lint
+```
+
+Fix auto-fixable issues:
+
+```bash
+npm run lint -- --fix
+```
+
+## Examples from the codebase
+
+Here's a real component from Pulse that follows all conventions:
+
+```tsx src/components/ToastContainer.tsx
+import { useToastStore } from '@stores/toast.store';
+import { CheckCircle, XCircle, AlertTriangle, Info, X } from 'lucide-react';
+
+export function ToastContainer(): JSX.Element {
+  const { toasts, removeToast } = useToastStore();
+
+  if (toasts.length === 0) return <></>;
+
+  return (
+    <div className="fixed top-4 right-4 z-50 space-y-2">
+      {toasts.map((toast) => (
+        <div
+          key={toast.id}
+          className="card min-w-[300px] animate-slide-in"
+        >
+          <div className="flex items-start gap-3">
+            <ToastIcon type={toast.type} />
+            <div className="flex-1">
+              <h4 className="font-semibold">{toast.title}</h4>
+              {toast.message && (
+                <p className="text-sm text-slate-400">{toast.message}</p>
+              )}
+            </div>
+            <button onClick={() => removeToast(toast.id)}>
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ToastIcon({ type }: { type: string }): JSX.Element {
+  // Icons for each toast type
+  // ...
+}
+```
+
+Key patterns demonstrated:
+- Named export (`ToastContainer`)
+- Explicit return type (`JSX.Element`)
+- Path aliases (`@stores/toast.store`)
+- Functional component
+- Tailwind classes (no inline styles)
+- Component split (separate `ToastIcon`)
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="State management" icon="database" href="/development/state-management">
+    Learn how React Query and Zustand work in Pulse
+  </Card>
+  <Card title="Testing" icon="flask" href="/development/testing">
+    Write tests with Vitest and Testing Library
+  </Card>
+</CardGroup>

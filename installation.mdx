@@ -1,0 +1,542 @@
+---
+title: Installation
+description: Deploy Pulse to Cloudflare's edge network with Workers, D1, and Pages.
+---
+
+## Overview
+
+Pulse is built on Cloudflare's edge computing platform. This guide covers local development setup, database migrations, and production deployment.
+
+<Note>
+  **Prerequisites**: Node.js 18+, npm, and a Cloudflare account with Workers and D1 access.
+</Note>
+
+## Architecture components
+
+Pulse consists of three deployed components:
+
+1. **Frontend**: React SPA hosted on Cloudflare Pages (`pulse.youvebeenheard.com`)
+2. **API**: Cloudflare Worker at the edge (`api.youvebeenheard.com`)
+3. **Database**: Cloudflare D1 (SQLite) with global replication
+
+```mermaid
+graph TD
+    A[User Browser] -->|HTTPS| B[Cloudflare Pages]
+    B -->|API Calls| C[Cloudflare Worker]
+    C -->|SQL Queries| D[D1 Database]
+    C -->|JWT Secrets| E[Environment Variables]
+```
+
+## Local development setup
+
+<Steps>
+  <Step title="Clone the repository">
+    ```bash
+    git clone <repository-url>
+    cd ybh-sales-platform
+    ```
+  </Step>
+
+  <Step title="Install dependencies">
+    ```bash
+    npm install
+    ```
+
+    This installs:
+    - **Frontend**: React, Vite, TailwindCSS, TanStack Query, Zustand
+    - **Backend**: Wrangler CLI, Cloudflare Workers types
+    - **Dev tools**: TypeScript, ESLint, Vitest
+  </Step>
+
+  <Step title="Install Wrangler CLI globally">
+    ```bash
+    npm install -g wrangler
+    ```
+
+    Wrangler is Cloudflare's CLI for managing Workers and D1 databases.
+  </Step>
+
+  <Step title="Log in to Cloudflare">
+    ```bash
+    wrangler login
+    ```
+
+    This opens your browser to authenticate with your Cloudflare account.
+  </Step>
+
+  <Step title="Set up environment variables">
+    Create a `.dev.vars` file in the project root for local backend secrets:
+
+    ```bash .dev.vars
+    JWT_SECRET=your-256-bit-secret-here-generate-with-openssl
+    JWT_REFRESH_SECRET=another-256-bit-secret-here
+    ENVIRONMENT=development
+    ```
+
+    <Warning>
+      **Generate secure secrets**: Use `openssl rand -base64 32` to create cryptographically secure keys. Never commit `.dev.vars` to version control.
+    </Warning>
+
+    ### Environment variable reference
+
+    | Variable | Description | Required |
+    |----------|-------------|----------|
+    | `JWT_SECRET` | Signs access tokens (min 32 chars) | Yes |
+    | `JWT_REFRESH_SECRET` | Signs refresh tokens (min 32 chars) | Yes |
+    | `ENVIRONMENT` | `development` or `production` (affects cookies) | Yes |
+    | `GUESTS_API_KEYS` | Comma-separated API keys for guest automation | No |
+    | `GUESTS_ADMIN_API_KEYS` | API keys for guest admin bot operations | No |
+
+    <Tip>
+      For the frontend, set `VITE_API_URL` at build time to point to your API:
+      ```bash
+      VITE_API_URL=https://api.youvebeenheard.com npm run build
+      ```
+    </Tip>
+  </Step>
+</Steps>
+
+## Database setup
+
+<Steps>
+  <Step title="Create the D1 database (production)">
+    ```bash
+    wrangler d1 create pulse_db
+    ```
+
+    This returns a database ID. Copy it and update `wrangler.toml`:
+
+    ```toml wrangler.toml
+    [[d1_databases]]
+    binding = "DB"
+    database_name = "pulse_db"
+    database_id = "your-database-id-here"
+    ```
+  </Step>
+
+  <Step title="Run database migrations locally">
+    For local development, Wrangler creates an ephemeral SQLite database:
+
+    ```bash
+    npm run db:migrate:local
+    ```
+
+    This runs all SQL files in the `migrations/` folder in order:
+    - `0001_init.sql`: Base schema (users, activities, leaderboards)
+    - `0002_*.sql`: Additional features
+
+    <Note>
+      Local D1 databases reset when you stop the dev server. Migration scripts are idempotent and safe to re-run.
+    </Note>
+  </Step>
+
+  <Step title="Run migrations in production">
+    Apply migrations to your live Cloudflare D1 database:
+
+    ```bash
+    wrangler d1 execute pulse_db --remote --file=./migrations/0001_init.sql
+    ```
+
+    Run each migration file in numeric order.
+
+    <Warning>
+      Always test migrations locally first. D1 doesn't support rollbacks, so destructive changes are permanent.
+    </Warning>
+  </Step>
+
+  <Step title="Verify database tables">
+    Check that tables were created successfully:
+
+    ```bash
+    wrangler d1 execute pulse_db --remote --command="SELECT name FROM sqlite_master WHERE type='table'"
+    ```
+
+    Expected tables:
+    - `users`
+    - `activity_types`
+    - `activities`
+    - `daily_summaries`
+    - `bonus_multipliers`
+    - `refresh_tokens`
+    - `audit_log`
+  </Step>
+</Steps>
+
+## Database schema highlights
+
+### Users table
+
+```sql
+CREATE TABLE users (
+    id TEXT PRIMARY KEY,
+    email TEXT UNIQUE NOT NULL,
+    password_hash TEXT NOT NULL,
+    name TEXT NOT NULL,
+    role TEXT DEFAULT 'rep' CHECK(role IN ('rep', 'admin')),
+    current_streak INTEGER DEFAULT 0,
+    longest_streak INTEGER DEFAULT 0,
+    last_activity_date TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+```
+
+### Activities table
+
+```sql
+CREATE TABLE activities (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    activity_type_id TEXT NOT NULL,
+    quantity INTEGER NOT NULL DEFAULT 1,
+    points_earned INTEGER NOT NULL,
+    bonus_points INTEGER DEFAULT 0,
+    logged_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    date TEXT NOT NULL,
+    notes TEXT,
+    deleted_at DATETIME,
+    FOREIGN KEY (user_id) REFERENCES users(id),
+    FOREIGN KEY (activity_type_id) REFERENCES activity_types(id)
+);
+```
+
+<Check>All queries use parameterized bindings to prevent SQL injection</Check>
+
+## Running locally
+
+<Steps>
+  <Step title="Start the frontend dev server">
+    ```bash
+    npm run dev
+    ```
+
+    The Vite dev server starts on `http://localhost:5173`.
+
+    ### How it works:
+    - Vite proxies `/api` requests to the backend
+    - Hot module replacement for instant UI updates
+    - TailwindCSS watches for class changes
+  </Step>
+
+  <Step title="Start the API (in a separate terminal)">
+    ```bash
+    wrangler dev --env local
+    ```
+
+    The Cloudflare Worker runs on `http://localhost:8787`.
+
+    ### Features in local mode:
+    - Uses `.dev.vars` for secrets
+    - Ephemeral D1 database (resets on restart)
+    - Live reload when `workers/api/` files change
+  </Step>
+
+  <Step title="Access the app">
+    Open your browser to `http://localhost:5173`.
+
+    **Default admin credentials** (from seed data):
+    ```
+    Email: greg@popularit.net
+    Password: pulse123
+    ```
+
+    <Warning>
+      Change the default password immediately in production.
+    </Warning>
+  </Step>
+</Steps>
+
+## Production deployment
+
+### Deploy the API (Cloudflare Worker)
+
+<Steps>
+  <Step title="Set production secrets">
+    Store secrets in Cloudflare (not in code):
+
+    ```bash
+    wrangler secret put JWT_SECRET
+    # Enter your production secret when prompted
+
+    wrangler secret put JWT_REFRESH_SECRET
+    # Enter your refresh token secret
+    ```
+
+    <Check>Secrets are encrypted at rest and injected at runtime</Check>
+  </Step>
+
+  <Step title="Configure wrangler.toml">
+    Ensure your production settings are correct:
+
+    ```toml wrangler.toml
+    name = "pulse-api"
+    account_id = "your-cloudflare-account-id"
+    main = "workers/api/index.ts"
+    compatibility_date = "2024-11-01"
+
+    # Custom domain routing
+    routes = [
+      { pattern = "api.youvebeenheard.com/*", zone_name = "youvebeenheard.com" }
+    ]
+
+    [vars]
+    ENVIRONMENT = "production"
+
+    [[d1_databases]]
+    binding = "DB"
+    database_name = "pulse_db"
+    database_id = "your-production-database-id"
+    ```
+  </Step>
+
+  <Step title="Deploy the Worker">
+    ```bash
+    npx wrangler deploy
+    ```
+
+    This:
+    - Bundles your TypeScript API code
+    - Uploads to Cloudflare's global network
+    - Deploys to all edge locations worldwide
+
+    <Check>Your API is now live at `https://api.youvebeenheard.com`</Check>
+  </Step>
+</Steps>
+
+### Deploy the frontend (Cloudflare Pages)
+
+<Steps>
+  <Step title="Build the frontend">
+    Set the API URL at build time:
+
+    ```bash
+    VITE_API_URL=https://api.youvebeenheard.com npm run build
+    ```
+
+    <Warning>
+      Vite inlines environment variables at build time. You must rebuild and redeploy if the API URL changes.
+    </Warning>
+
+    This creates a `dist/` folder with optimized assets:
+    - Minified JavaScript bundles
+    - Optimized CSS with PurgeCSS
+    - Static HTML entry point
+  </Step>
+
+  <Step title="Deploy to Cloudflare Pages">
+    ```bash
+    npx wrangler pages deploy dist \
+      --project-name=pulse-ybh \
+      --branch=main \
+      --commit-dirty=true
+    ```
+
+    The frontend is now live at `https://pulse-ybh.pages.dev` and any custom domains configured in Cloudflare.
+  </Step>
+
+  <Step title="Configure custom domain">
+    In the Cloudflare dashboard:
+    1. Go to **Pages** → **pulse-ybh** → **Custom domains**
+    2. Add `pulse.youvebeenheard.com`
+    3. Cloudflare automatically provisions SSL certificates
+
+    <Check>Your production app is now live at `https://pulse.youvebeenheard.com`</Check>
+  </Step>
+</Steps>
+
+## Deployment checklist
+
+Before going live, verify:
+
+<Check>**Secrets configured**: JWT_SECRET and JWT_REFRESH_SECRET set in Cloudflare</Check>
+<Check>**Database migrated**: All migration files applied to production D1</Check>
+<Check>**API deployed**: Worker running at `https://api.youvebeenheard.com`</Check>
+<Check>**Frontend built**: `VITE_API_URL` points to production API</Check>
+<Check>**Frontend deployed**: Pages live at custom domain</Check>
+<Check>**Test login**: Verify authentication flow works end-to-end</Check>
+<Check>**Default password changed**: Update admin account credentials</Check>
+
+## Testing
+
+Run the test suite before deploying:
+
+```bash
+# Run all tests once
+npm test
+
+# Watch mode for development
+npm test:watch
+
+# Visual test dashboard
+npm test:ui
+```
+
+Test coverage includes:
+- **API routes**: Auth, activities, leaderboard, admin endpoints
+- **Utility functions**: Scoring, badges, challenges
+- **React components**: Key UI interactions
+
+## Monitoring and logs
+
+### View Worker logs
+
+```bash
+wrangler tail
+```
+
+This streams real-time logs from your production Worker.
+
+### Query D1 database
+
+```bash
+# Run SQL queries in production
+wrangler d1 execute pulse_db --remote --command="SELECT COUNT(*) FROM activities"
+```
+
+### Check deployment status
+
+```bash
+# Worker status
+wrangler deployments list
+
+# Pages status
+wrangler pages deployments list --project-name=pulse-ybh
+```
+
+## Rate limiting
+
+The API enforces rate limits per IP address:
+
+| Endpoint | Limit |
+|----------|-------|
+| Default | 100 req/min |
+| `/api/auth/*` | 10 req/min |
+| `/api/activities` (POST) | 60 req/min |
+
+Rate limit responses return `429 Too Many Requests` with a `Retry-After` header.
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="CORS errors in production">
+    **Cause**: Misconfigured origin allowlist or cookie settings.
+
+    **Solution**:
+    1. Verify `ENVIRONMENT = "production"` in `wrangler.toml`
+    2. Check that cookies use `SameSite=None; Secure`
+    3. Ensure API URL matches deployed Worker domain
+  </Accordion>
+
+  <Accordion title="401 Unauthorized errors">
+    **Cause**: Cookie security settings or expired tokens.
+
+    **Solution**:
+    - Set `ENVIRONMENT = "production"` for HTTPS cookie enforcement
+    - Verify JWT secrets are configured in Cloudflare
+    - Check that browser allows third-party cookies
+  </Accordion>
+
+  <Accordion title="API returns HTML instead of JSON">
+    **Cause**: Frontend is calling the wrong API URL.
+
+    **Solution**:
+    1. Check `VITE_API_URL` in your build environment
+    2. Rebuild frontend with correct API URL
+    3. Redeploy to Cloudflare Pages
+  </Accordion>
+
+  <Accordion title="Database errors after migration">
+    **Cause**: Migrations applied out of order or duplicate runs.
+
+    **Solution**:
+    1. List all tables: `wrangler d1 execute pulse_db --remote --command="SELECT name FROM sqlite_master WHERE type='table'"`
+    2. If missing tables, re-run migrations in order (0001, 0002, etc.)
+    3. If duplicate errors, migrations are idempotent—safe to ignore
+  </Accordion>
+
+  <Accordion title="Local dev server won't start">
+    **Cause**: Port conflicts or missing dependencies.
+
+    **Solution**:
+    - Frontend port 5173: Kill process with `lsof -ti:5173 | xargs kill -9`
+    - API port 8787: Kill process with `lsof -ti:8787 | xargs kill -9`
+    - Reinstall dependencies: `rm -rf node_modules && npm install`
+  </Accordion>
+</AccordionGroup>
+
+## Advanced configuration
+
+### Custom activity types
+
+Admins can add new activity types via the Admin Panel or directly in the database:
+
+```sql
+INSERT INTO activity_types (
+  id, name, short_name, category, points_per_unit, 
+  daily_target, icon, color, sort_order
+) VALUES (
+  'custom_activity',
+  'Custom Activity Name',
+  'Custom',
+  'consulting',
+  10,
+  5,
+  'Star',
+  '#FF5733',
+  11
+);
+```
+
+### Bonus multipliers
+
+Configure streak bonuses and target rewards in the `bonus_multipliers` table:
+
+```sql
+INSERT INTO bonus_multipliers (
+  id, name, description, multiplier_type, 
+  bonus_value, is_percentage, threshold, is_active
+) VALUES (
+  'streak_bonus',
+  'Daily Streak',
+  '+10% per consecutive day',
+  'streak',
+  10,
+  TRUE,
+  1,
+  TRUE
+);
+```
+
+### API key authentication
+
+For bot integrations, use API keys instead of JWT:
+
+```bash
+wrangler secret put GUESTS_API_KEYS
+# Enter comma-separated keys: key1,key2,key3
+```
+
+API requests include the key in headers:
+
+```bash
+curl -X POST https://api.youvebeenheard.com/api/guests \
+  -H "X-API-Key: your-api-key" \
+  -H "Content-Type: application/json" \
+  -d '{"name": "John Doe", "company": "Acme Corp"}'
+```
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="API reference" icon="code" href="/api/overview">
+    Explore all API endpoints with request/response examples
+  </Card>
+  <Card title="Admin guide" icon="shield" href="/admin/overview">
+    Learn how to manage users, configure activities, and monitor the platform
+  </Card>
+  <Card title="Quickstart" icon="play" href="/quickstart">
+    Walk through the user experience from login to first activity
+  </Card>
+  <Card title="Architecture deep dive" icon="sitemap" href="/development/architecture">
+    Understand the technical decisions behind Pulse's design
+  </Card>
+</CardGroup>

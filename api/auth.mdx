@@ -1,0 +1,321 @@
+---
+title: Authentication
+description: Endpoints for user authentication and session management
+---
+
+All authentication endpoints use JWT tokens stored in secure HttpOnly cookies.
+
+## Login
+
+Authenticate a user with email and password.
+
+```bash POST /api/auth/login
+curl -X POST https://api.youvebeenheard.com/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{
+    "email": "user@youvebeenheard.com",
+    "password": "your_password"
+  }'
+```
+
+<ParamField body="email" type="string" required>
+  User email address
+</ParamField>
+
+<ParamField body="password" type="string" required>
+  User password (minimum 6 characters)
+</ParamField>
+
+<ResponseField name="user" type="object">
+  <ResponseField name="id" type="string">
+    User ID
+  </ResponseField>
+  <ResponseField name="email" type="string">
+    User email
+  </ResponseField>
+  <ResponseField name="name" type="string">
+    User display name
+  </ResponseField>
+  <ResponseField name="role" type="string">
+    User role (`rep` or `admin`)
+  </ResponseField>
+  <ResponseField name="avatarUrl" type="string">
+    User avatar URL
+  </ResponseField>
+  <ResponseField name="currentStreak" type="number">
+    Current activity streak (days)
+  </ResponseField>
+  <ResponseField name="longestStreak" type="number">
+    Longest activity streak
+  </ResponseField>
+</ResponseField>
+
+### Error codes
+
+- `INVALID_INPUT` - Email or password missing
+- `INVALID_CREDENTIALS` - Invalid email or password
+- `PASSWORD_NOT_SET` - User account not yet set up
+- `LOGIN_FAILED` - Server error during login
+
+## Logout
+
+End the user session and revoke tokens.
+
+```bash POST /api/auth/logout
+curl -X POST https://api.youvebeenheard.com/api/auth/logout \
+  -H "Cookie: access_token=...; refresh_token=..."
+```
+
+**Authentication:** Required (cookies)
+
+<ResponseField name="message" type="string">
+  Confirmation message
+</ResponseField>
+
+## Refresh token
+
+Exchange a refresh token for a new access token.
+
+```bash POST /api/auth/refresh
+curl -X POST https://api.youvebeenheard.com/api/auth/refresh \
+  -H "Cookie: refresh_token=..."
+```
+
+**Authentication:** Required (refresh token cookie)
+
+<ResponseField name="user" type="object">
+  Updated user object with new session
+</ResponseField>
+
+### Error codes
+
+- `NO_TOKEN` - No refresh token provided
+- `INVALID_TOKEN` - Invalid or expired refresh token
+- `TOKEN_REVOKED` - Refresh token has been revoked
+- `USER_NOT_FOUND` - User not found or inactive
+- `REFRESH_FAILED` - Server error during refresh
+
+## Get current user
+
+Retrieve the authenticated user's profile.
+
+```bash GET /api/auth/me
+curl https://api.youvebeenheard.com/api/auth/me \
+  -H "Cookie: access_token=..."
+```
+
+**Authentication:** Required
+
+<ResponseField name="id" type="string">
+  User ID
+</ResponseField>
+<ResponseField name="email" type="string">
+  User email
+</ResponseField>
+<ResponseField name="name" type="string">
+  Display name
+</ResponseField>
+<ResponseField name="role" type="string">
+  User role
+</ResponseField>
+<ResponseField name="avatarUrl" type="string">
+  Avatar URL
+</ResponseField>
+<ResponseField name="currentStreak" type="number">
+  Current streak
+</ResponseField>
+<ResponseField name="longestStreak" type="number">
+  Longest streak
+</ResponseField>
+
+### Error codes
+
+- `NO_TOKEN` - Not authenticated
+- `INVALID_TOKEN` - Invalid or expired token
+- `USER_NOT_FOUND` - User not found or inactive
+- `AUTH_FAILED` - Authentication failed
+
+## Change password
+
+Update the authenticated user's password.
+
+```bash POST /api/auth/change-password
+curl -X POST https://api.youvebeenheard.com/api/auth/change-password \
+  -H "Cookie: access_token=..." \
+  -H "Content-Type: application/json" \
+  -d '{
+    "currentPassword": "old_password",
+    "newPassword": "new_password"
+  }'
+```
+
+**Authentication:** Required
+
+<ParamField body="currentPassword" type="string" required>
+  Current password
+</ParamField>
+
+<ParamField body="newPassword" type="string" required>
+  New password (minimum 6 characters)
+</ParamField>
+
+<ResponseField name="message" type="string">
+  Success confirmation
+</ResponseField>
+
+### Error codes
+
+- `NO_TOKEN` - Not authenticated
+- `INVALID_INPUT` - Missing or invalid password
+- `INVALID_PASSWORD` - Current password is incorrect
+- `PASSWORD_CHANGE_FAILED` - Server error
+
+## Request login link
+
+Send a magic link for passwordless login.
+
+```bash POST /api/auth/login-link
+curl -X POST https://api.youvebeenheard.com/api/auth/login-link \
+  -H "Content-Type: application/json" \
+  -d '{"email": "user@youvebeenheard.com"}'
+```
+
+<ParamField body="email" type="string" required>
+  User email address
+</ParamField>
+
+<ResponseField name="message" type="string">
+  Generic success message (to prevent email enumeration)
+</ResponseField>
+
+### Error codes
+
+- `INVALID_INPUT` - Email missing or invalid format
+- `RATE_LIMITED` - Too many requests (wait 1 minute)
+- `CONFIG_ERROR` - Email service not configured
+- `EMAIL_FAILED` - Failed to send email
+- `LOGIN_LINK_FAILED` - Server error
+
+## Verify login link
+
+Authenticate using a login link token.
+
+```bash POST /api/auth/login-link/verify
+curl -X POST https://api.youvebeenheard.com/api/auth/login-link/verify \
+  -H "Content-Type: application/json" \
+  -d '{"token": "your_token_here"}'
+```
+
+<ParamField body="token" type="string" required>
+  Magic link token from email
+</ParamField>
+
+<ResponseField name="user" type="object">
+  Authenticated user object
+</ResponseField>
+
+### Error codes
+
+- `INVALID_INPUT` - Token missing
+- `INVALID_TOKEN` - Invalid or expired link
+- `TOKEN_USED` - Link already used
+- `TOKEN_EXPIRED` - Link has expired
+- `USER_NOT_FOUND` - User not found or inactive
+- `VERIFY_FAILED` - Server error
+
+## Forgot password
+
+Request a password reset email.
+
+```bash POST /api/auth/forgot-password
+curl -X POST https://api.youvebeenheard.com/api/auth/forgot-password \
+  -H "Content-Type: application/json" \
+  -d '{"email": "user@youvebeenheard.com"}'
+```
+
+<ParamField body="email" type="string" required>
+  User email address
+</ParamField>
+
+<ResponseField name="message" type="string">
+  Generic success message (to prevent email enumeration)
+</ResponseField>
+
+### Error codes
+
+- `INVALID_INPUT` - Email missing or invalid format
+- `RATE_LIMITED` - Too many requests (wait 5 minutes)
+- `CONFIG_ERROR` - Email service not configured
+- `EMAIL_FAILED` - Failed to send email
+- `FORGOT_PASSWORD_FAILED` - Server error
+
+## Verify reset token
+
+Check if a password reset token is valid.
+
+```bash POST /api/auth/reset-password/verify
+curl -X POST https://api.youvebeenheard.com/api/auth/reset-password/verify \
+  -H "Content-Type: application/json" \
+  -d '{"token": "reset_token"}'
+```
+
+<ParamField body="token" type="string" required>
+  Password reset token
+</ParamField>
+
+<ResponseField name="valid" type="boolean">
+  Whether the token is valid
+</ResponseField>
+<ResponseField name="email" type="string">
+  User email
+</ResponseField>
+<ResponseField name="name" type="string">
+  User name
+</ResponseField>
+<ResponseField name="tokenType" type="string">
+  Token type (`reset` or `setup`)
+</ResponseField>
+
+### Error codes
+
+- `INVALID_TOKEN` - Invalid or expired token
+- `TOKEN_USED` - Token already used
+- `TOKEN_EXPIRED` - Token has expired
+- `VERIFY_FAILED` - Server error
+
+## Reset password
+
+Set a new password using a reset token.
+
+```bash POST /api/auth/reset-password
+curl -X POST https://api.youvebeenheard.com/api/auth/reset-password \
+  -H "Content-Type: application/json" \
+  -d '{
+    "token": "reset_token",
+    "password": "new_password"
+  }'
+```
+
+<ParamField body="token" type="string" required>
+  Password reset token
+</ParamField>
+
+<ParamField body="password" type="string" required>
+  New password (minimum 6 characters)
+</ParamField>
+
+<ResponseField name="user" type="object">
+  Authenticated user object (auto-login after reset)
+</ResponseField>
+<ResponseField name="message" type="string">
+  Success message
+</ResponseField>
+
+### Error codes
+
+- `INVALID_INPUT` - Token or password missing/invalid
+- `INVALID_TOKEN` - Invalid or expired token
+- `TOKEN_USED` - Token already used
+- `TOKEN_EXPIRED` - Token has expired
+- `USER_NOT_FOUND` - User not found or inactive
+- `RESET_FAILED` - Server error

@@ -1,0 +1,266 @@
+---
+title: Deploying to Cloudflare Pages
+description: Deploy the Pulse frontend to Cloudflare's global CDN
+---
+
+The Pulse frontend is a React single-page application built with Vite and deployed to Cloudflare Pages for global distribution.
+
+## Prerequisites
+
+Before deploying, ensure you have:
+
+- Wrangler CLI installed
+- Cloudflare account with Pages access
+- API deployed and accessible (see [Deploying to Workers](/deployment/cloudflare-workers))
+- Correct `VITE_API_URL` for your API endpoint
+
+## Build configuration
+
+The frontend build is configured in `package.json`:
+
+```json package.json
+{
+  "scripts": {
+    "build": "tsc -b && vite build",
+    "pages:deploy": "bash ./scripts/deploy-pages.sh"
+  }
+}
+```
+
+Vite outputs the production build to the `dist/` directory.
+
+## Setting the API URL
+
+The frontend needs to know where to find the API. Set `VITE_API_URL` as a build-time environment variable.
+
+<CodeGroup>
+```bash Cloudflare default URL
+VITE_API_URL=https://pulse-api.phil-e23.workers.dev npm run build
+```
+
+```bash Custom domain
+VITE_API_URL=https://api.youvebeenheard.com npm run build
+```
+</CodeGroup>
+
+<Warning>
+Vite inlines environment variables at build time. You must set `VITE_API_URL` before running `npm run build`, not after.
+</Warning>
+
+## Deploying the frontend
+
+<Steps>
+  <Step title="Build the frontend">
+    Compile TypeScript and bundle assets with the production API URL:
+    
+    ```bash
+    VITE_API_URL=https://pulse-api.phil-e23.workers.dev npm run build
+    ```
+    
+    This creates optimized files in the `dist/` directory.
+  </Step>
+  
+  <Step title="Deploy to Cloudflare Pages">
+    Use the deploy script:
+    
+    ```bash
+    npm run pages:deploy
+    ```
+    
+    Or deploy manually with Wrangler:
+    
+    ```bash
+    wrangler pages deploy dist --project-name=pulse-ybh --commit-dirty=true
+    ```
+    
+    The `--commit-dirty=true` flag allows deploying uncommitted changes.
+  </Step>
+  
+  <Step title="Verify deployment">
+    Visit the deployed URL:
+    
+    - **Cloudflare URL**: `https://pulse-ybh.pages.dev`
+    - **Custom domain**: `https://pulse.youvebeenheard.com`
+    
+    Check the browser console for any API connection errors.
+  </Step>
+</Steps>
+
+## Deployment script
+
+The `scripts/deploy-pages.sh` script handles deployment:
+
+```bash scripts/deploy-pages.sh
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/..' && pwd)"
+
+if [[ ! -d "$ROOT_DIR/dist" ]]; then
+  echo "dist folder not found. Run: npm run build"
+  exit 1
+fi
+
+# Deploy from /tmp to avoid Wrangler parsing wrangler.toml as Pages config
+(
+  cd /tmp
+  CLOUDFLARE_ACCOUNT_ID="e2357b5052e277c2c4b99d7eb2970e4c" \
+    "$ROOT_DIR/node_modules/.bin/wrangler" pages deploy "$ROOT_DIR/dist" \
+      --project-name pulse-ybh --commit-dirty=true
+)
+```
+
+This script:
+1. Verifies `dist/` exists
+2. Changes to `/tmp` to avoid config conflicts
+3. Deploys with the correct account ID
+
+## Full production deploy workflow
+
+Deploy both API and frontend together:
+
+<Steps>
+  <Step title="Set environment secrets">
+    First-time setup only:
+    
+    ```bash
+    wrangler secret put JWT_SECRET
+    wrangler secret put JWT_REFRESH_SECRET
+    ```
+  </Step>
+  
+  <Step title="Run database migrations">
+    Apply any new migrations:
+    
+    ```bash
+    wrangler d1 execute pulse_db --remote --file=./migrations/0001_init.sql
+    ```
+  </Step>
+  
+  <Step title="Deploy the API">
+    ```bash
+    npm run worker:deploy
+    ```
+  </Step>
+  
+  <Step title="Build and deploy the frontend">
+    ```bash
+    VITE_API_URL=https://pulse-api.phil-e23.workers.dev npm run build
+    npm run pages:deploy
+    ```
+  </Step>
+  
+  <Step title="Test the deployment">
+    1. Visit `https://pulse-ybh.pages.dev`
+    2. Open browser DevTools console
+    3. Attempt to log in
+    4. Check for any API errors
+  </Step>
+</Steps>
+
+## Custom domains
+
+The frontend is accessible via two URLs:
+
+- **Cloudflare default**: `https://pulse-ybh.pages.dev`
+- **Custom domain**: `https://pulse.youvebeenheard.com`
+
+### Setting up a custom domain
+
+<Steps>
+  <Step title="Navigate to Pages settings">
+    In the Cloudflare dashboard:
+    1. Go to **Workers & Pages**
+    2. Select the **pulse-ybh** project
+    3. Click the **Custom domains** tab
+  </Step>
+  
+  <Step title="Add custom domain">
+    1. Click **Set up a custom domain**
+    2. Enter `pulse.youvebeenheard.com`
+    3. Cloudflare automatically creates DNS records and provisions SSL
+  </Step>
+  
+  <Step title="Verify DNS propagation">
+    ```bash
+    dig pulse.youvebeenheard.com
+    ```
+    
+    Wait for DNS to propagate (usually a few minutes).
+  </Step>
+</Steps>
+
+## Preview deployments
+
+Cloudflare Pages creates preview URLs for every deployment:
+
+```bash
+wrangler pages deploy dist --project-name=pulse-ybh --branch=feature-branch
+```
+
+This generates a unique preview URL like:
+
+`https://abc123.pulse-ybh.pages.dev`
+
+Preview deployments are useful for testing before promoting to production.
+
+## Rollback
+
+Pages keeps a history of all deployments. To rollback:
+
+<Steps>
+  <Step title="View deployment history">
+    In the Cloudflare dashboard:
+    1. Go to **Workers & Pages** → **pulse-ybh**
+    2. Click the **Deployments** tab
+  </Step>
+  
+  <Step title="Rollback to a deployment">
+    1. Find the stable deployment
+    2. Click the **...** menu
+    3. Select **Rollback to this deployment**
+  </Step>
+</Steps>
+
+Alternatively, redeploy a previous build:
+
+```bash
+git checkout <previous-commit>
+VITE_API_URL=https://pulse-api.phil-e23.workers.dev npm run build
+npm run pages:deploy
+```
+
+## Troubleshooting
+
+### Build fails during deployment
+
+If the build process fails:
+
+1. Test locally: `npm run build`
+2. Check TypeScript errors: `tsc -b`
+3. Verify dependencies: `npm install`
+4. Ensure Node.js version matches (18+)
+
+### API returns HTML instead of JSON
+
+This means the frontend is calling the wrong API URL:
+
+1. Verify `VITE_API_URL` was set during build
+2. Check the browser Network tab for API requests
+3. Rebuild with the correct URL
+
+### CORS errors in production
+
+If the browser blocks API requests:
+
+1. Ensure the API has `ENVIRONMENT = "production"` in `wrangler.toml`
+2. Verify the API allows the frontend origin
+3. Check that cookies use `SameSite=None; Secure`
+
+### Login fails with 401 errors
+
+Authentication issues usually indicate:
+
+1. Mismatched `VITE_API_URL` (frontend calling wrong API)
+2. Missing JWT secrets in the Worker
+3. Cookie domain mismatch (custom domain vs Cloudflare URL)

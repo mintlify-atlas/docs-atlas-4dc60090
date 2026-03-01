@@ -1,0 +1,220 @@
+---
+title: Team
+description: Endpoints for viewing team activity and performance
+---
+
+Team endpoints provide real-time visibility into team-wide activity.
+
+## Live team activity
+
+Get real-time team status.
+
+```bash GET /api/team/live
+curl https://api.youvebeenheard.com/api/team/live \
+  -H "Cookie: access_token=..."
+```
+
+**Authentication:** Required
+
+<ResponseField name="date" type="string">
+  Current date (YYYY-MM-DD)
+</ResponseField>
+<ResponseField name="members" type="array">
+  Array of team members
+  <ResponseField name="userId" type="string">
+    User ID
+  </ResponseField>
+  <ResponseField name="name" type="string">
+    User name
+  </ResponseField>
+  <ResponseField name="avatarUrl" type="string">
+    Avatar URL
+  </ResponseField>
+  <ResponseField name="todayPoints" type="number">
+    Points earned today
+  </ResponseField>
+  <ResponseField name="todayActivities" type="number">
+    Activities logged today
+  </ResponseField>
+  <ResponseField name="currentStreak" type="number">
+    Current streak
+  </ResponseField>
+  <ResponseField name="lastActivityAt" type="string">
+    Last activity timestamp
+  </ResponseField>
+  <ResponseField name="targetsHit" type="number">
+    Targets met today
+  </ResponseField>
+  <ResponseField name="totalTargets" type="number">
+    Total targets
+  </ResponseField>
+  <ResponseField name="isActive" type="boolean">
+    Active in last 5 minutes
+  </ResponseField>
+</ResponseField>
+<ResponseField name="totalActive" type="number">
+  Total active members today
+</ResponseField>
+<ResponseField name="lastUpdated" type="string">
+  Last update timestamp
+</ResponseField>
+
+### Error codes
+
+- `UNAUTHORIZED` - Authentication required
+- `DB_ERROR` - Database error
+
+## Activity feed
+
+Get recent team activities.
+
+```bash GET /api/team/feed
+curl https://api.youvebeenheard.com/api/team/feed?limit=20&offset=0 \
+  -H "Cookie: access_token=..."
+```
+
+**Authentication:** Required
+
+<ParamField query="limit" type="number">
+  Items to return (default: 20)
+</ParamField>
+
+<ParamField query="offset" type="number">
+  Items to skip (default: 0)
+</ParamField>
+
+<ResponseField name="activities" type="array">
+  Array of recent activities
+  <ResponseField name="id" type="string">
+    Activity ID
+  </ResponseField>
+  <ResponseField name="userId" type="string">
+    User ID
+  </ResponseField>
+  <ResponseField name="userName" type="string">
+    User name
+  </ResponseField>
+  <ResponseField name="userAvatar" type="string">
+    User avatar URL
+  </ResponseField>
+  <ResponseField name="activityName" type="string">
+    Activity name
+  </ResponseField>
+  <ResponseField name="activityIcon" type="string">
+    Activity icon
+  </ResponseField>
+  <ResponseField name="activityColor" type="string">
+    Activity color
+  </ResponseField>
+  <ResponseField name="quantity" type="number">
+    Quantity
+  </ResponseField>
+  <ResponseField name="pointsEarned" type="number">
+    Points earned
+  </ResponseField>
+  <ResponseField name="loggedAt" type="string">
+    Timestamp
+  </ResponseField>
+</ResponseField>
+<ResponseField name="hasMore" type="boolean">
+  Whether more activities are available
+</ResponseField>
+
+### Error codes
+
+- `UNAUTHORIZED` - Authentication required
+- `DB_ERROR` - Database error
+
+## Team summary
+
+Get aggregated team statistics.
+
+```bash GET /api/team/summary
+curl https://api.youvebeenheard.com/api/team/summary \
+  -H "Cookie: access_token=..."
+```
+
+**Authentication:** Required
+
+<ResponseField name="today" type="object">
+  <ResponseField name="totalPoints" type="number">
+    Total points today
+  </ResponseField>
+  <ResponseField name="totalActivities" type="number">
+    Total activities
+  </ResponseField>
+  <ResponseField name="activeReps" type="number">
+    Active reps today
+  </ResponseField>
+  <ResponseField name="totalReps" type="number">
+    Total reps
+  </ResponseField>
+  <ResponseField name="avgPoints" type="number">
+    Average points per rep
+  </ResponseField>
+  <ResponseField name="topPerformer" type="object">
+    <ResponseField name="name" type="string">
+      Top performer name
+    </ResponseField>
+    <ResponseField name="points" type="number">
+      Top performer points
+    </ResponseField>
+  </ResponseField>
+</ResponseField>
+<ResponseField name="week" type="object">
+  Weekly statistics (same structure)
+</ResponseField>
+<ResponseField name="month" type="object">
+  Monthly statistics (same structure)
+</ResponseField>
+<ResponseField name="comparison" type="object">
+  <ResponseField name="vsYesterday" type="number">
+    Percentage change vs yesterday
+  </ResponseField>
+  <ResponseField name="vsLastWeek" type="number">
+    Percentage change vs last week
+  </ResponseField>
+</ResponseField>
+
+### Error codes
+
+- `UNAUTHORIZED` - Authentication required
+- `DB_ERROR` - Database error
+
+## Export team data
+
+Export team activities to CSV.
+
+```bash GET /api/team/export
+curl https://api.youvebeenheard.com/api/team/export?startDate=2024-01-01&endDate=2024-01-31 \
+  -H "Cookie: access_token=..." \
+  -o export.csv
+```
+
+**Authentication:** Required
+
+<ParamField query="startDate" type="string">
+  Start date (YYYY-MM-DD)
+</ParamField>
+
+<ParamField query="endDate" type="string">
+  End date (YYYY-MM-DD)
+</ParamField>
+
+Returns a CSV file with columns:
+- Date
+- User Name
+- User Email
+- Activity
+- Category
+- Quantity
+- Base Points
+- Bonus Points
+- Total Points
+- Logged At
+- Notes
+
+### Error codes
+
+- `UNAUTHORIZED` - Authentication required
+- `DB_ERROR` - Database error

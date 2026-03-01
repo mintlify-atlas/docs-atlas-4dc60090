@@ -1,0 +1,138 @@
+---
+title: Welcome to Pulse
+description: Track sales activity, compete with your team, and hit your targets with gamified performance tracking.
+---
+
+<img
+  src="/images/hero-dark.png"
+  alt="Pulse Dashboard"
+  className="rounded-lg shadow-lg"
+/>
+
+## Track. Compete. Win.
+
+Pulse is a gamified sales activity platform built specifically for the You've Been Heard sales team. Log your daily activities, track your progress in real-time, and compete with teammates on leaderboards while building momentum with streaks and earning badges.
+
+<CardGroup cols={2}>
+  <Card title="Get started" icon="rocket" href="/quickstart">
+    Set up your account and log your first activity in under 5 minutes
+  </Card>
+  <Card title="Installation guide" icon="server" href="/installation">
+    Deploy Pulse to Cloudflare's edge network with D1 database
+  </Card>
+  <Card title="API reference" icon="code" href="/api/overview">
+    Integrate with the Pulse API for custom workflows and automations
+  </Card>
+  <Card title="Admin panel" icon="shield" href="/admin/overview">
+    Manage users, configure activities, and monitor platform performance
+  </Card>
+</CardGroup>
+
+## Key features
+
+### Activity tracking
+
+Log sales activities across LinkedIn, email, podcast invitations, consulting calls, and closed deals. Each activity type awards points based on effort and impact:
+
+- **LinkedIn outreach**: Connection requests (1pt), acceptances (3pt), replies (5pt)
+- **Email campaigns**: Sent emails (1pt), replies (5pt)
+- **Podcast pipeline**: Invites sent (2pt), bookings confirmed (25pt)
+- **Consulting calls**: Follow-ups (2pt), calls booked (30pt)
+- **Closed deals**: New business created (100pt)
+
+### Gamification system
+
+<AccordionGroup>
+  <Accordion title="Daily streaks">
+    Build momentum by logging activities every day. Your current streak multiplies your impact and unlocks bonus achievements.
+  </Accordion>
+  <Accordion title="Team leaderboards">
+    Compete on daily, weekly, and monthly rankings. See real-time standings and track your position against teammates.
+  </Accordion>
+  <Accordion title="Badge achievements">
+    Earn badges for milestones like "First 100 Points," "Week Warrior," or "LinkedIn Legend." Each badge awards bonus points.
+  </Accordion>
+  <Accordion title="Weekly challenges">
+    System-generated and admin-created challenges push you to hit stretch goals with bonus point rewards.
+  </Accordion>
+</AccordionGroup>
+
+### Real-time team visibility
+
+The Team page shows live activity from all reps. Watch activities roll in as teammates log their work, see who's on a hot streak, and celebrate wins together.
+
+### Personal goals
+
+Set weekly targets for each activity type. Track your progress throughout the week and earn bonus points when you hit your goals.
+
+### Analytics dashboard
+
+Visualize your performance over time with charts for:
+- Points trends (1 week to 1 year)
+- Activity breakdown by type
+- Conversion ratios (connections → replies, invites → bookings)
+- Target completion rates
+
+<Note>
+  Pulse runs entirely on Cloudflare's edge network with Workers for the API and D1 (SQLite) for the database. This architecture delivers sub-50ms response times globally.
+</Note>
+
+## Platform architecture
+
+```mermaid
+graph LR
+    A[React SPA] --> B[Cloudflare Pages]
+    A --> C[Cloudflare Worker API]
+    C --> D[Cloudflare D1 Database]
+    C --> E[JWT Auth Cookies]
+```
+
+**Frontend**: React 18 with TypeScript, Vite build tooling, TailwindCSS styling, TanStack Query for data fetching, and Zustand for state management.
+
+**Backend**: Cloudflare Workers running serverless API with JWT-based authentication using HttpOnly cookies.
+
+**Database**: Cloudflare D1 (SQLite at the edge) with parameterized queries for security.
+
+## Tech stack highlights
+
+<CardGroup cols={3}>
+  <Card title="React 18" icon="react">
+    Modern functional components with hooks and suspense boundaries
+  </Card>
+  <Card title="TypeScript" icon="code">
+    Strict mode enabled with full type safety across frontend and backend
+  </Card>
+  <Card title="TailwindCSS" icon="palette">
+    Custom design system with YBH brand colors and industrial aesthetic
+  </Card>
+  <Card title="TanStack Query" icon="arrows-rotate">
+    Declarative data fetching with automatic caching and background updates
+  </Card>
+  <Card title="Cloudflare Workers" icon="cloud">
+    Edge computing with 0ms cold starts and global deployment
+  </Card>
+  <Card title="D1 Database" icon="database">
+    SQLite at the edge with automatic replication and sub-10ms queries
+  </Card>
+</CardGroup>
+
+## Security features
+
+<Check>**JWT authentication**: Access tokens (15min) and refresh tokens (7d) stored in HttpOnly cookies</Check>
+<Check>**CORS protection**: Origin allowlist with production domain enforcement</Check>
+<Check>**Rate limiting**: IP-based throttling (100 req/min default, 10 req/min auth, 60 req/min activities)</Check>
+<Check>**SQL injection prevention**: All queries use parameterized bindings</Check>
+<Check>**Security headers**: X-Content-Type-Options, X-Frame-Options, CSP</Check>
+
+## Getting help
+
+Reach out to the platform team in the **Sales Channel** on Zoom or email [greg@popularit.net](mailto:greg@popularit.net) for support.
+
+<CardGroup cols={2}>
+  <Card title="Quickstart guide" icon="play" href="/quickstart">
+    Jump into Pulse and log your first activity
+  </Card>
+  <Card title="API documentation" icon="book" href="/api/overview">
+    Build integrations and automate workflows
+  </Card>
+</CardGroup>

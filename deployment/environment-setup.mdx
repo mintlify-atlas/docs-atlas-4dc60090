@@ -1,0 +1,207 @@
+---
+title: Environment setup
+description: Configure secrets and environment variables for Pulse deployment
+---
+
+Pulse requires different environment variables for the frontend and backend. The frontend uses build-time variables, while the backend uses runtime secrets.
+
+## Backend secrets
+
+The Cloudflare Worker API requires several secrets for authentication and security.
+
+### Required secrets
+
+<ParamField path="JWT_SECRET" type="string" required>
+  Secret key for signing JWT access tokens. Must be at least 32 characters.
+  
+  Generate with: `openssl rand -base64 32`
+</ParamField>
+
+<ParamField path="JWT_REFRESH_SECRET" type="string" required>
+  Secret key for signing JWT refresh tokens. Must be at least 32 characters and different from `JWT_SECRET`.
+  
+  Generate with: `openssl rand -base64 32`
+</ParamField>
+
+<ParamField path="ENVIRONMENT" type="string" required>
+  Deployment environment. Affects cookie settings and CORS.
+  
+  **Values**: `development` or `production`
+</ParamField>
+
+### Optional secrets
+
+<ParamField path="GUESTS_API_KEYS" type="string">
+  Comma-separated or newline-separated API keys for guest bot write endpoints. Used for creating guests and updating podcast schedules.
+  
+  Supports multiple keys for rotation.
+</ParamField>
+
+<ParamField path="GUESTS_API_KEY" type="string">
+  Legacy single API key for guest bot operations. Use `GUESTS_API_KEYS` instead for better security.
+</ParamField>
+
+<ParamField path="GUESTS_ADMIN_API_KEYS" type="string">
+  Comma-separated or newline-separated API keys for admin-level guest record fixes. Allows PATCH operations on identity and contact fields.
+  
+  Supports multiple keys for rotation.
+</ParamField>
+
+<ParamField path="GUESTS_ADMIN_API_KEY" type="string">
+  Legacy single API key for admin guest operations. Use `GUESTS_ADMIN_API_KEYS` instead.
+</ParamField>
+
+<ParamField path="KANBAN_API_KEYS" type="string">
+  Comma-separated or newline-separated API keys for Kanban task write endpoints.
+  
+  Supports multiple keys for rotation.
+</ParamField>
+
+<ParamField path="KANBAN_API_KEY" type="string">
+  Legacy single API key for Kanban operations. Use `KANBAN_API_KEYS` instead.
+</ParamField>
+
+## Setting secrets in production
+
+Use the Wrangler CLI to set secrets in Cloudflare:
+
+<Steps>
+  <Step title="Generate JWT secrets">
+    Create two strong random secrets:
+    
+    ```bash
+    openssl rand -base64 32
+    openssl rand -base64 32
+    ```
+    
+    Save these values securely - you'll need them in the next step.
+  </Step>
+  
+  <Step title="Set required secrets">
+    Use `wrangler secret put` to securely store each secret:
+    
+    ```bash
+    wrangler secret put JWT_SECRET
+    # Paste your first secret when prompted
+    
+    wrangler secret put JWT_REFRESH_SECRET
+    # Paste your second secret when prompted
+    ```
+    
+    Secrets are encrypted and never displayed in plaintext after upload.
+  </Step>
+  
+  <Step title="Set optional API keys">
+    If you need bot integration, set the API keys:
+    
+    ```bash
+    wrangler secret put GUESTS_API_KEYS
+    # Enter: key1,key2,key3
+    
+    wrangler secret put GUESTS_ADMIN_API_KEYS
+    # Enter: admin-key1,admin-key2
+    ```
+  </Step>
+  
+  <Step title="Verify secrets">
+    List all configured secrets (values remain hidden):
+    
+    ```bash
+    wrangler secret list
+    ```
+  </Step>
+</Steps>
+
+<Warning>
+Never commit secrets to version control. Use `.dev.vars` for local development and Cloudflare secrets for production.
+</Warning>
+
+## Local development secrets
+
+For local development, create a `.dev.vars` file in the project root:
+
+```bash .dev.vars
+JWT_SECRET=your-256-bit-secret-here
+JWT_REFRESH_SECRET=your-other-256-bit-secret-here
+ENVIRONMENT=development
+```
+
+This file is automatically loaded by Wrangler during local development with `npm run worker:dev`.
+
+<Warning>
+Add `.dev.vars` to `.gitignore` to prevent accidentally committing secrets.
+</Warning>
+
+## Frontend environment variables
+
+The frontend uses build-time environment variables that are inlined by Vite during compilation.
+
+### Available variables
+
+<ParamField path="VITE_API_URL" type="string">
+  Base URL for the API. Used by the frontend to make requests.
+  
+  **Default**: `/api` (proxied by Vite dev server in development)
+  
+  **Production example**: `https://pulse-api.phil-e23.workers.dev`
+</ParamField>
+
+### Setting frontend variables
+
+For local development, the default `/api` value works with Vite's dev server proxy.
+
+For production builds, set `VITE_API_URL` as a build-time environment variable:
+
+<CodeGroup>
+```bash npm
+VITE_API_URL=https://pulse-api.phil-e23.workers.dev npm run build
+```
+
+```bash Custom domain
+VITE_API_URL=https://api.youvebeenheard.com npm run build
+```
+</CodeGroup>
+
+<Info>
+Vite inlines environment variables at build time. If you change `VITE_API_URL`, you must rebuild the frontend.
+</Info>
+
+## Environment configuration in wrangler.toml
+
+The `wrangler.toml` file defines non-secret environment variables:
+
+```toml wrangler.toml
+[vars]
+ENVIRONMENT = "production"
+
+[env.production.vars]
+ENVIRONMENT = "production"
+```
+
+These variables are visible in version control and should not contain sensitive data.
+
+## Troubleshooting
+
+### CORS errors in production
+
+If you see CORS errors, verify that:
+
+1. `ENVIRONMENT = "production"` is set in `wrangler.toml`
+2. The frontend is built with the correct `VITE_API_URL`
+3. Cookies are configured with `SameSite=None; Secure`
+
+### 401 Unauthorized errors
+
+Authentication failures usually indicate:
+
+1. Missing or incorrect `JWT_SECRET` or `JWT_REFRESH_SECRET`
+2. Mismatched secrets between environments
+3. `ENVIRONMENT` set to `development` instead of `production`
+
+### Secrets not updating
+
+After changing secrets:
+
+1. Redeploy the Worker with `wrangler deploy`
+2. Clear browser cookies and local storage
+3. Verify secrets are set with `wrangler secret list`

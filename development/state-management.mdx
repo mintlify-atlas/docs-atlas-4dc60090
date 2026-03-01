@@ -1,0 +1,457 @@
+---
+title: State management
+description: How React Query and Zustand manage state in Pulse
+---
+
+Pulse uses a dual-state architecture: React Query for server state and Zustand for UI state. This separation keeps the codebase simple and prevents state duplication bugs.
+
+## The state management rule
+
+Follow this simple rule:
+
+1. **Server state** → React Query (all API data)
+2. **Global UI state** → Zustand stores
+3. **Local component state** → `useState`
+
+<Warning>
+Never duplicate server state in Zustand. If data comes from an API, it belongs in React Query.
+</Warning>
+
+## React Query (server state)
+
+React Query manages all data fetching, caching, and synchronization with the API.
+
+### Query hooks pattern
+
+All API endpoints have corresponding React Query hooks in `src/hooks/`:
+
+```typescript src/hooks/useActivities.ts
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { api } from '@lib/api';
+
+// Query keys for cache management
+export const activityKeys = {
+  all: ['activities'] as const,
+  types: () => [...activityKeys.all, 'types'] as const,
+  today: () => [...activityKeys.all, 'today'] as const,
+  history: (filters?: object) => [...activityKeys.all, 'history', filters] as const,
+};
+
+// Fetch activity types
+export function useActivityTypes() {
+  return useQuery({
+    queryKey: activityKeys.types(),
+    queryFn: () => api.get<ActivityType[]>('/api/activities/types'),
+    staleTime: 1000 * 60 * 60, // 1 hour - types rarely change
+  });
+}
+
+// Fetch today's summary
+export function useTodaySummary() {
+  return useQuery({
+    queryKey: activityKeys.today(),
+    queryFn: () => api.get<TodaySummary>('/api/activities/today'),
+    staleTime: 1000 * 30, // 30 seconds
+    refetchInterval: 1000 * 60, // Refetch every minute
+  });
+}
+```
+
+### Query keys
+
+Query keys identify cached data. Use a hierarchical structure:
+
+```typescript
+const activityKeys = {
+  all: ['activities'],                              // All activity queries
+  types: () => ['activities', 'types'],            // Activity types
+  today: () => ['activities', 'today'],            // Today's summary
+  history: (filters) => ['activities', 'history', filters], // History with filters
+};
+```
+
+This allows granular cache invalidation:
+
+```typescript
+// Invalidate all activity queries
+queryClient.invalidateQueries({ queryKey: activityKeys.all });
+
+// Invalidate only today's summary
+queryClient.invalidateQueries({ queryKey: activityKeys.today() });
+```
+
+### Mutation hooks
+
+Mutations handle create, update, and delete operations:
+
+```typescript src/hooks/useActivities.ts
+export function useLogActivity() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (data: { activityTypeId: string; quantity?: number }) =>
+      api.post<LogActivityResponse>('/api/activities', data),
+    
+    onSuccess: (data) => {
+      // Invalidate related queries to refetch fresh data
+      queryClient.invalidateQueries({ queryKey: activityKeys.today() });
+      queryClient.invalidateQueries({ queryKey: activityKeys.history() });
+      queryClient.invalidateQueries({ queryKey: goalKeys.current() });
+      
+      // Show success toast
+      if (data.goalCompleted) {
+        toast.success('Goal Complete!', 'Weekly goal achieved!');
+      }
+    },
+  });
+}
+```
+
+### Using queries in components
+
+Query hooks return an object with data, loading state, and error information:
+
+```tsx src/pages/DashboardPage.tsx
+export default function DashboardPage() {
+  const { data: summary, isLoading, error } = useTodaySummary();
+  const { data: types } = useActivityTypes();
+  
+  if (isLoading) {
+    return <Spinner />;
+  }
+  
+  if (error) {
+    return <ErrorMessage error={error} />;
+  }
+  
+  return (
+    <div>
+      <h1>Today's Points: {summary?.totalPoints}</h1>
+      {/* ... */}
+    </div>
+  );
+}
+```
+
+### Stale time and refetch intervals
+
+Configure how long data stays fresh:
+
+```typescript
+useQuery({
+  queryKey: activityKeys.types(),
+  queryFn: fetchTypes,
+  staleTime: 1000 * 60 * 60,     // 1 hour - types rarely change
+});
+
+useQuery({
+  queryKey: leaderboardKeys.daily(),
+  queryFn: fetchLeaderboard,
+  staleTime: 1000 * 30,          // 30 seconds
+  refetchInterval: 1000 * 30,    // Refetch every 30 seconds for live updates
+});
+```
+
+### Enabled queries
+
+Conditionally enable queries based on auth or other state:
+
+```typescript
+export function useActivityTypes() {
+  const { isAuthenticated, isLoading } = useAuth();
+  
+  return useQuery({
+    queryKey: activityKeys.types(),
+    queryFn: () => api.get<ActivityType[]>('/api/activities/types'),
+    enabled: isAuthenticated && !isLoading, // Only fetch when authenticated
+  });
+}
+```
+
+## Zustand (UI state)
+
+Zustand manages global UI state like modals, sidebars, and toasts. It does **not** store API data.
+
+### Store structure
+
+Stores separate state from actions:
+
+```typescript src/stores/ui.store.ts
+import { create } from 'zustand';
+
+interface UIState {
+  sidebarOpen: boolean;
+  activeModal: string | null;
+  quickLogOpen: boolean;
+}
+
+interface UIActions {
+  toggleSidebar: () => void;
+  setSidebarOpen: (open: boolean) => void;
+  openModal: (modalId: string) => void;
+  closeModal: () => void;
+  openQuickLog: () => void;
+  closeQuickLog: () => void;
+}
+
+type UIStore = UIState & UIActions;
+
+export const useUIStore = create<UIStore>((set) => ({
+  // State
+  sidebarOpen: true,
+  activeModal: null,
+  quickLogOpen: false,
+
+  // Actions
+  toggleSidebar: () => set((state) => ({ sidebarOpen: !state.sidebarOpen })),
+  setSidebarOpen: (open) => set({ sidebarOpen: open }),
+  openModal: (modalId) => set({ activeModal: modalId }),
+  closeModal: () => set({ activeModal: null }),
+  openQuickLog: () => set({ quickLogOpen: true }),
+  closeQuickLog: () => set({ quickLogOpen: false }),
+}));
+```
+
+### Using stores in components
+
+Select only the state you need to minimize re-renders:
+
+```tsx
+import { useUIStore } from '@stores/ui.store';
+
+export function Sidebar() {
+  // ✅ Good - select specific state
+  const sidebarOpen = useUIStore((state) => state.sidebarOpen);
+  const closeSidebar = useUIStore((state) => state.closeSidebar);
+  
+  return (
+    <aside className={sidebarOpen ? 'open' : 'closed'}>
+      {/* ... */}
+    </aside>
+  );
+}
+
+// ❌ Bad - selects entire store (causes unnecessary re-renders)
+const store = useUIStore();
+```
+
+### Toast store example
+
+The toast store manages notification messages:
+
+```typescript src/stores/toast.store.ts
+import { create } from 'zustand';
+
+export type ToastType = 'success' | 'error' | 'warning' | 'info';
+
+export interface Toast {
+  id: string;
+  type: ToastType;
+  title: string;
+  message?: string;
+  duration?: number;
+}
+
+interface ToastStore {
+  toasts: Toast[];
+  addToast: (toast: Omit<Toast, 'id'>) => void;
+  removeToast: (id: string) => void;
+}
+
+let toastId = 0;
+
+export const useToastStore = create<ToastStore>((set) => ({
+  toasts: [],
+
+  addToast: (toast) => {
+    const id = `toast-${++toastId}`;
+    const newToast = { ...toast, id };
+
+    set((state) => ({
+      toasts: [...state.toasts, newToast],
+    }));
+
+    // Auto-remove after duration
+    const duration = toast.duration ?? 4000;
+    if (duration > 0) {
+      setTimeout(() => {
+        set((state) => ({
+          toasts: state.toasts.filter((t) => t.id !== id),
+        }));
+      }, duration);
+    }
+  },
+
+  removeToast: (id) =>
+    set((state) => ({
+      toasts: state.toasts.filter((t) => t.id !== id),
+    })),
+}));
+
+// Helper functions for convenience
+export const toast = {
+  success: (title: string, message?: string) =>
+    useToastStore.getState().addToast({ type: 'success', title, message }),
+  error: (title: string, message?: string) =>
+    useToastStore.getState().addToast({ type: 'error', title, message, duration: 6000 }),
+};
+```
+
+Use the helper functions to show toasts:
+
+```typescript
+import { toast } from '@stores/toast.store';
+
+function handleSubmit() {
+  try {
+    await saveData();
+    toast.success('Saved!', 'Your changes have been saved.');
+  } catch (error) {
+    toast.error('Error', 'Failed to save changes.');
+  }
+}
+```
+
+### Persistent stores
+
+Use Zustand's persist middleware for data that survives page reloads:
+
+```typescript src/stores/celebration.store.ts
+import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
+
+export const useCelebrationStore = create<CelebrationStore>()(  
+  persist(
+    (set, get) => ({
+      acknowledgedMilestones: [],
+      lastCelebratedDate: null,
+      
+      checkStreakMilestone: (streak) => {
+        // Logic to check milestones
+      },
+    }),
+    {
+      name: 'pulse-celebrations', // localStorage key
+      partialize: (state) => ({
+        acknowledgedMilestones: state.acknowledgedMilestones,
+        lastCelebratedDate: state.lastCelebratedDate,
+      }),
+    }
+  )
+);
+```
+
+## API client
+
+The API client (`src/lib/api.ts`) handles all HTTP requests with automatic token refresh:
+
+```typescript src/lib/api.ts
+export const api = {
+  get: <T>(endpoint: string): Promise<T> => 
+    request<T>(endpoint, { method: 'GET' }),
+
+  post: <T>(endpoint: string, body?: unknown): Promise<T> =>
+    request<T>(endpoint, {
+      method: 'POST',
+      body: body ? JSON.stringify(body) : undefined,
+    }),
+
+  patch: <T>(endpoint: string, body?: unknown): Promise<T> =>
+    request<T>(endpoint, {
+      method: 'PATCH',
+      body: body ? JSON.stringify(body) : undefined,
+    }),
+
+  delete: <T>(endpoint: string): Promise<T> =>
+    request<T>(endpoint, { method: 'DELETE' }),
+};
+```
+
+The client automatically:
+- Includes credentials (cookies) in requests
+- Refreshes expired JWT tokens on 401 errors
+- Redirects to login when refresh fails
+- Retries network errors
+- Throws typed `ApiError` for error handling
+
+## Common patterns
+
+### Loading and error states
+
+```tsx
+export function ActivityHistory() {
+  const { data, isLoading, error } = useActivityHistory();
+  
+  if (isLoading) return <Spinner />;
+  if (error) return <ErrorMessage message={error.message} />;
+  if (!data?.activities.length) return <EmptyState />;
+  
+  return (
+    <div>
+      {data.activities.map((activity) => (
+        <ActivityCard key={activity.id} activity={activity} />
+      ))}
+    </div>
+  );
+}
+```
+
+### Optimistic updates
+
+Update the UI immediately, then sync with the server:
+
+```typescript
+export function useCheckLeadAction() {
+  const queryClient = useQueryClient();
+  
+  return useMutation({
+    mutationFn: (actionId: string) => api.post(`/api/leads/actions/${actionId}/check`),
+    
+    onMutate: async (actionId) => {
+      // Cancel outgoing refetches
+      await queryClient.cancelQueries({ queryKey: leadKeys.actions() });
+      
+      // Snapshot previous value
+      const previous = queryClient.getQueryData(leadKeys.actions());
+      
+      // Optimistically update
+      queryClient.setQueryData(leadKeys.actions(), (old) => {
+        // Update the action to checked
+        return updateActionInCache(old, actionId, { completed: true });
+      });
+      
+      return { previous };
+    },
+    
+    onError: (err, actionId, context) => {
+      // Rollback on error
+      queryClient.setQueryData(leadKeys.actions(), context?.previous);
+    },
+  });
+}
+```
+
+### Dependent queries
+
+Fetch data based on other query results:
+
+```typescript
+export function useLeadDetails(leadId: string | null) {
+  return useQuery({
+    queryKey: leadKeys.detail(leadId),
+    queryFn: () => api.get<Lead>(`/api/leads/${leadId}`),
+    enabled: !!leadId, // Only fetch if leadId exists
+  });
+}
+```
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Testing" icon="flask" href="/development/testing">
+    Learn how to test components and hooks with Vitest
+  </Card>
+  <Card title="API reference" icon="book" href="/api-reference/overview">
+    Explore all available API endpoints
+  </Card>
+</CardGroup>

@@ -1,0 +1,440 @@
+---
+title: Troubleshooting
+description: Common issues and solutions for Pulse development and deployment
+---
+
+## Common issues
+
+This guide covers common problems you might encounter when developing or deploying the Pulse platform.
+
+## Development issues
+
+<Accordion title="Frontend server won't start">
+
+**Symptoms:**
+- `npm run dev` fails or hangs
+- Port 5173 already in use
+
+**Solutions:**
+
+1. **Check if the port is already in use:**
+
+   ```bash
+   lsof -i :5173
+   ```
+
+   If a process is running, kill it:
+
+   ```bash
+   kill -9 <PID>
+   ```
+
+2. **Clear node_modules and reinstall:**
+
+   ```bash
+   rm -rf node_modules package-lock.json
+   npm install
+   ```
+
+3. **Check Node.js version:**
+
+   Ensure you're running Node.js 18 or higher:
+
+   ```bash
+   node --version
+   ```
+
+</Accordion>
+
+<Accordion title="API worker fails to start">
+
+**Symptoms:**
+- `npm run worker:dev` throws errors
+- Worker crashes on startup
+
+**Solutions:**
+
+1. **Verify `.dev.vars` exists:**
+
+   Create `.dev.vars` in the project root with required secrets:
+
+   ```env
+   JWT_SECRET=your-256-bit-secret-here
+   JWT_REFRESH_SECRET=another-256-bit-secret-here
+   ENVIRONMENT=development
+   ```
+
+2. **Check Wrangler authentication:**
+
+   ```bash
+   wrangler whoami
+   ```
+
+   If not logged in:
+
+   ```bash
+   wrangler login
+   ```
+
+3. **Verify local D1 database:**
+
+   Run migrations to ensure the database is set up:
+
+   ```bash
+   npm run db:migrate:local
+   ```
+
+</Accordion>
+
+<Accordion title="TypeScript compilation errors">
+
+**Symptoms:**
+- `npm run build` fails with type errors
+- Red squiggly lines in your editor
+
+**Solutions:**
+
+1. **Check for `any` types:**
+
+   The project uses strict TypeScript. Replace all `any` types with proper types.
+
+2. **Add explicit return types:**
+
+   All functions should have explicit return types:
+
+   ```typescript
+   // Bad
+   function getUser(id: string) {
+     return fetchUser(id);
+   }
+
+   // Good
+   function getUser(id: string): Promise<User> {
+     return fetchUser(id);
+   }
+   ```
+
+3. **Clear TypeScript cache:**
+
+   ```bash
+   rm -rf node_modules/.vite
+   npm run build
+   ```
+
+</Accordion>
+
+## CORS errors
+
+<Accordion title="CORS errors in production">
+
+**Symptoms:**
+- Frontend can't connect to API
+- Browser console shows CORS errors
+- Error: "Access-Control-Allow-Origin" header missing
+
+**Solutions:**
+
+1. **Verify environment configuration:**
+
+   In `wrangler.toml`, ensure:
+
+   ```toml
+   [vars]
+   ENVIRONMENT = "production"
+   ```
+
+   <Warning>
+   Never use `ENVIRONMENT = "development"` in production. This disables critical CORS settings.
+   </Warning>
+
+2. **Check API URL:**
+
+   Verify that `VITE_API_URL` matches your deployed Worker URL:
+
+   ```bash
+   # Rebuild with correct API URL
+   VITE_API_URL=https://api.youvebeenheard.com npm run build
+   ```
+
+3. **Verify allowed origins:**
+
+   Ensure your frontend domain is in the Worker's allowed origins list. Check `workers/api/index.ts` for the CORS configuration.
+
+</Accordion>
+
+## Authentication errors
+
+<Accordion title="401 Unauthorized errors">
+
+**Symptoms:**
+- Login succeeds but subsequent requests fail with 401
+- "Unauthorized" errors in browser console
+- User gets logged out immediately
+
+**Solutions:**
+
+1. **Check cookie settings:**
+
+   In production, cookies require `SameSite=None; Secure`. Verify in `wrangler.toml`:
+
+   ```toml
+   [vars]
+   ENVIRONMENT = "production"
+   ```
+
+2. **Verify HTTPS:**
+
+   Secure cookies only work over HTTPS. Ensure your frontend is served over HTTPS in production.
+
+3. **Check JWT secrets:**
+
+   Ensure production secrets are set:
+
+   ```bash
+   wrangler secret put JWT_SECRET
+   wrangler secret put JWT_REFRESH_SECRET
+   ```
+
+4. **Verify token expiration:**
+
+   Access tokens expire after 15 minutes. The app should auto-refresh, but check that `/api/auth/refresh` is working.
+
+</Accordion>
+
+<Accordion title="Cannot set password / login fails">
+
+**Symptoms:**
+- Login form returns "Invalid credentials"
+- New user can't log in
+
+**Solutions:**
+
+1. **Check default admin credentials:**
+
+   The database seed includes a test admin:
+   - Email: `greg@popularit.net`
+   - Password: `pulse123`
+
+2. **Verify user exists in database:**
+
+   ```bash
+   wrangler d1 execute pulse_db --local --command="SELECT * FROM users WHERE email='your@email.com'"
+   ```
+
+3. **Check password hashing:**
+
+   Ensure the password is properly hashed in the database. Passwords should never be stored in plain text.
+
+</Accordion>
+
+## Database errors
+
+<Accordion title="Database migration errors">
+
+**Symptoms:**
+- "Table does not exist" errors
+- API returns database errors
+- Missing columns or schema mismatch
+
+**Solutions:**
+
+1. **Run migrations in correct order:**
+
+   Migrations must run sequentially (0001, then 0002, etc.):
+
+   ```bash
+   # Local
+   npm run db:migrate:local
+
+   # Production
+   wrangler d1 execute pulse_db --remote --file=./migrations/0001_init.sql
+   wrangler d1 execute pulse_db --remote --file=./migrations/0002_next.sql
+   ```
+
+2. **Verify database exists:**
+
+   ```bash
+   # List databases
+   wrangler d1 list
+
+   # Check tables
+   wrangler d1 execute pulse_db --command="SELECT name FROM sqlite_master WHERE type='table'"
+   ```
+
+3. **Check wrangler.toml binding:**
+
+   Ensure the database binding matches your D1 database:
+
+   ```toml
+   [[d1_databases]]
+   binding = "DB"
+   database_name = "pulse_db"
+   database_id = "your-database-id"
+   ```
+
+</Accordion>
+
+<Accordion title="SQL injection prevention errors">
+
+**Symptoms:**
+- Parameterized queries not working
+- Special characters in input cause errors
+
+**Solutions:**
+
+1. **Always use parameterized queries:**
+
+   ```typescript
+   // Bad - vulnerable to SQL injection
+   const result = await db.prepare(
+     `SELECT * FROM users WHERE email = '${email}'`
+   ).all();
+
+   // Good - safe from SQL injection
+   const result = await db.prepare(
+     'SELECT * FROM users WHERE email = ?'
+   ).bind(email).all();
+   ```
+
+2. **Use multiple parameters:**
+
+   ```typescript
+   const result = await db.prepare(
+     'INSERT INTO activities (user_id, type, points) VALUES (?, ?, ?)'
+   ).bind(userId, type, points).run();
+   ```
+
+</Accordion>
+
+## Deployment errors
+
+<Accordion title="API returns HTML instead of JSON (405 errors)">
+
+**Symptoms:**
+- API endpoints return HTML
+- 405 Method Not Allowed errors
+- Frontend can't parse API responses
+
+**Solutions:**
+
+1. **Rebuild frontend with correct API URL:**
+
+   The frontend is calling the wrong API URL. Rebuild with the correct Worker URL:
+
+   ```bash
+   VITE_API_URL=https://api.youvebeenheard.com npm run build
+   ```
+
+   <Note>
+   `VITE_API_URL` must be set at build time because Vite inlines environment variables.
+   </Note>
+
+2. **Verify Worker deployment:**
+
+   Check that your Worker is deployed and accessible:
+
+   ```bash
+   curl https://api.youvebeenheard.com/api/health
+   ```
+
+</Accordion>
+
+<Accordion title="GitHub Actions deployment fails">
+
+**Symptoms:**
+- CI/CD pipeline fails
+- Tests pass locally but fail in CI
+- Deployment step errors
+
+**Solutions:**
+
+1. **Check GitHub secrets:**
+
+   Verify these secrets are set in your repository settings:
+   - `CLOUDFLARE_API_TOKEN`
+   - `CLOUDFLARE_ACCOUNT_ID`
+
+2. **Review test failures:**
+
+   ```bash
+   # Run tests locally to debug
+   npm test
+   ```
+
+3. **Check Node.js version:**
+
+   Ensure `.github/workflows/deploy.yml` uses Node.js 20 (matching local development).
+
+</Accordion>
+
+## Rate limiting issues
+
+<Accordion title="429 Too Many Requests errors">
+
+**Symptoms:**
+- API returns 429 status code
+- "Rate limit exceeded" error messages
+
+**Context:**
+
+The API has built-in rate limits:
+- Default: 100 requests/minute
+- Auth routes: 10 requests/minute  
+- Activity logging: 60 requests/minute
+
+**Solutions:**
+
+1. **Implement request throttling:**
+
+   Add delays between API calls or batch requests where possible.
+
+2. **Check for infinite loops:**
+
+   Ensure your code isn't making repeated API calls in a loop.
+
+3. **Use React Query caching:**
+
+   React Query caches responses. Ensure you're not disabling the cache unnecessarily.
+
+</Accordion>
+
+## Performance issues
+
+<Accordion title="Slow page loads">
+
+**Symptoms:**
+- Pages take several seconds to load
+- API requests are slow
+
+**Solutions:**
+
+1. **Check database queries:**
+
+   Ensure queries are optimized and using indexes where appropriate.
+
+2. **Review React Query cache settings:**
+
+   Adjust `staleTime` and `cacheTime` for better performance:
+
+   ```typescript
+   useQuery({
+     queryKey: ['activities'],
+     queryFn: fetchActivities,
+     staleTime: 5 * 60 * 1000, // 5 minutes
+   });
+   ```
+
+3. **Enable production optimizations:**
+
+   Ensure you're running production builds, not development builds.
+
+</Accordion>
+
+## Getting additional help
+
+If you're still experiencing issues:
+
+1. Check the project documentation in `.claude/` directory
+2. Review existing GitHub issues
+3. Contact the development team
+4. Check Cloudflare Workers logs for API errors

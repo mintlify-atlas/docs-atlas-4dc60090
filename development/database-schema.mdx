@@ -1,0 +1,430 @@
+---
+title: Database schema
+description: Complete D1 database schema with tables, columns, and relationships
+---
+
+Pulse uses Cloudflare D1 (SQLite at the edge) as its database. The schema is defined in migration files under `migrations/`.
+
+## Core tables
+
+### users
+
+Stores sales rep and admin user accounts.
+
+```sql
+CREATE TABLE users (
+    id TEXT PRIMARY KEY,
+    email TEXT UNIQUE NOT NULL,
+    password_hash TEXT NOT NULL,
+    name TEXT NOT NULL,
+    role TEXT DEFAULT 'rep' CHECK(role IN ('rep', 'admin')),
+    avatar_url TEXT,
+    is_active BOOLEAN DEFAULT TRUE,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    created_by TEXT,
+    current_streak INTEGER DEFAULT 0,
+    longest_streak INTEGER DEFAULT 0,
+    last_activity_date TEXT,
+    last_login DATETIME,
+    FOREIGN KEY (created_by) REFERENCES users(id)
+);
+```
+
+**Columns:**
+
+- `id` (TEXT): UUID primary key
+- `email` (TEXT): Unique email address for login
+- `password_hash` (TEXT): Bcrypt hash of password
+- `name` (TEXT): Full name for display
+- `role` (TEXT): Either `'rep'` or `'admin'`
+- `avatar_url` (TEXT): Optional profile picture URL
+- `is_active` (BOOLEAN): Soft delete flag (inactive users can't log in)
+- `current_streak` (INTEGER): Consecutive days with activity
+- `longest_streak` (INTEGER): All-time longest streak
+- `last_activity_date` (TEXT): Date of last logged activity (YYYY-MM-DD)
+- `last_login` (DATETIME): Timestamp of last successful login
+- `created_by` (TEXT): User ID of admin who created this account
+
+**Indexes:**
+
+```sql
+CREATE INDEX idx_users_email ON users(email);
+CREATE INDEX idx_users_role ON users(role);
+CREATE INDEX idx_users_active ON users(is_active);
+```
+
+### activity_types
+
+Defines the types of activities that can be logged (LinkedIn, email, podcast, etc.).
+
+```sql
+CREATE TABLE activity_types (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    short_name TEXT NOT NULL,
+    category TEXT NOT NULL CHECK(category IN ('linkedin', 'email', 'podcast', 'consulting', 'deals')),
+    points_per_unit INTEGER NOT NULL,
+    daily_target INTEGER DEFAULT 0,
+    weekly_target INTEGER DEFAULT 0,
+    monthly_target INTEGER DEFAULT 0,
+    icon TEXT NOT NULL,
+    color TEXT NOT NULL,
+    sort_order INTEGER NOT NULL,
+    is_active BOOLEAN DEFAULT TRUE,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_by TEXT,
+    FOREIGN KEY (updated_by) REFERENCES users(id)
+);
+```
+
+**Columns:**
+
+- `id` (TEXT): Slug-style ID (e.g., `'linkedin_sent'`)
+- `name` (TEXT): Full display name (e.g., "LinkedIn Connections Sent")
+- `short_name` (TEXT): Abbreviated name for compact UIs (e.g., "LI Sent")
+- `category` (TEXT): Grouping category (`'linkedin'`, `'email'`, `'podcast'`, `'consulting'`, `'deals'`)
+- `points_per_unit` (INTEGER): Base points earned per activity
+- `daily_target` (INTEGER): Target quantity per day (0 = no target)
+- `weekly_target` (INTEGER): Target quantity per week
+- `monthly_target` (INTEGER): Target quantity per month
+- `icon` (TEXT): Lucide icon name (e.g., `'Send'`)
+- `color` (TEXT): Hex color code for UI (e.g., `'#0A66C2'`)
+- `sort_order` (INTEGER): Display order in lists
+- `is_active` (BOOLEAN): Only active types shown to users
+- `updated_by` (TEXT): Admin who last modified this type
+
+**Default activity types:**
+
+| ID | Name | Points | Daily Target | Category |
+|----|------|--------|--------------|----------|
+| `linkedin_sent` | LinkedIn Connections Sent | 1 | 20 | linkedin |
+| `linkedin_accepted` | LinkedIn Accepted | 3 | 7 | linkedin |
+| `linkedin_reply` | LinkedIn Replies | 5 | 3 | linkedin |
+| `email_sent` | Emails Sent | 1 | 12 | email |
+| `email_reply` | Email Replies | 5 | 1 | email |
+| `podcast_invite` | Podcast Invites Sent | 2 | 6 | podcast |
+| `podcast_booked` | Podcast Bookings | 25 | 1 | podcast |
+| `consult_followup` | Consulting Follow-Ups | 2 | 2 | consulting |
+| `consult_booked` | Consulting Calls Booked | 30 | 0 | consulting |
+| `deal_created` | Deals Created | 100 | 0 | deals |
+
+### activities
+
+Logs every sales activity performed by users.
+
+```sql
+CREATE TABLE activities (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    activity_type_id TEXT NOT NULL,
+    quantity INTEGER NOT NULL DEFAULT 1,
+    points_earned INTEGER NOT NULL,
+    bonus_points INTEGER DEFAULT 0,
+    logged_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    date TEXT NOT NULL,
+    notes TEXT,
+    FOREIGN KEY (user_id) REFERENCES users(id),
+    FOREIGN KEY (activity_type_id) REFERENCES activity_types(id)
+);
+```
+
+**Columns:**
+
+- `id` (TEXT): UUID primary key
+- `user_id` (TEXT): Who logged this activity
+- `activity_type_id` (TEXT): What type of activity (e.g., `'linkedin_sent'`)
+- `quantity` (INTEGER): How many (e.g., 5 emails sent)
+- `points_earned` (INTEGER): Base points (`quantity * points_per_unit`)
+- `bonus_points` (INTEGER): Additional points from streaks/bonuses
+- `logged_at` (DATETIME): Timestamp when activity was recorded
+- `date` (TEXT): Date the activity occurred (YYYY-MM-DD)
+- `notes` (TEXT): Optional user notes
+
+**Indexes:**
+
+```sql
+CREATE INDEX idx_activities_user_date ON activities(user_id, date);
+CREATE INDEX idx_activities_date ON activities(date);
+CREATE INDEX idx_activities_logged_at ON activities(logged_at);
+```
+
+**Note:** Some migrations add a `deleted_at` column for soft deletes. Check later migrations for schema updates.
+
+### daily_summaries
+
+Cached daily aggregates to avoid repeated expensive queries.
+
+```sql
+CREATE TABLE daily_summaries (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    date TEXT NOT NULL,
+    total_points INTEGER DEFAULT 0,
+    total_activities INTEGER DEFAULT 0,
+    targets_hit INTEGER DEFAULT 0,
+    total_targets INTEGER DEFAULT 0,
+    streak_day INTEGER DEFAULT 0,
+    first_of_day BOOLEAN DEFAULT FALSE,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(user_id, date),
+    FOREIGN KEY (user_id) REFERENCES users(id)
+);
+```
+
+**Columns:**
+
+- `id` (TEXT): UUID primary key
+- `user_id` (TEXT): User this summary belongs to
+- `date` (TEXT): Date being summarized (YYYY-MM-DD)
+- `total_points` (INTEGER): Sum of all points (base + bonus) for the day
+- `total_activities` (INTEGER): Count of activities logged
+- `targets_hit` (INTEGER): How many daily targets were achieved
+- `total_targets` (INTEGER): How many targets exist (for percentage)
+- `streak_day` (INTEGER): Which day of the user's current streak this was
+- `first_of_day` (BOOLEAN): Was this user the first to log activity this date?
+
+**Indexes:**
+
+```sql
+CREATE INDEX idx_daily_summaries_user_date ON daily_summaries(user_id, date);
+CREATE INDEX idx_daily_summaries_date ON daily_summaries(date);
+```
+
+**Update trigger:**
+
+When an activity is logged, the corresponding daily summary is updated:
+
+```typescript
+// Simplified logic
+const summary = await getSummary(user_id, date);
+if (summary) {
+  await updateSummary(summary.id, {
+    total_points: summary.total_points + points,
+    total_activities: summary.total_activities + 1,
+  });
+} else {
+  await createSummary({ user_id, date, total_points: points, total_activities: 1 });
+}
+```
+
+## Configuration tables
+
+### bonus_multipliers
+
+Defines bonus point rules (admin-configurable).
+
+```sql
+CREATE TABLE bonus_multipliers (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    description TEXT,
+    multiplier_type TEXT NOT NULL CHECK(multiplier_type IN ('streak', 'daily_target', 'weekly_target', 'monthly_target', 'first_of_day')),
+    bonus_value REAL NOT NULL,
+    is_percentage BOOLEAN DEFAULT FALSE,
+    threshold INTEGER,
+    max_value REAL,
+    is_active BOOLEAN DEFAULT TRUE,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_by TEXT,
+    FOREIGN KEY (updated_by) REFERENCES users(id)
+);
+```
+
+**Columns:**
+
+- `multiplier_type` (TEXT): Type of bonus condition
+  - `'streak'`: Based on consecutive days
+  - `'daily_target'`: Hit all daily targets
+  - `'weekly_target'`: Hit all weekly targets
+  - `'monthly_target'`: Hit all monthly targets
+  - `'first_of_day'`: First person to log each day
+- `bonus_value` (REAL): Amount or percentage of bonus
+- `is_percentage` (BOOLEAN): If true, `bonus_value` is a percentage (10 = 10%)
+- `threshold` (INTEGER): Minimum value to trigger (e.g., 7-day streak)
+- `max_value` (REAL): Cap on bonus points
+
+**Default bonuses:**
+
+```sql
+INSERT INTO bonus_multipliers VALUES
+('streak_bonus', 'Daily Streak', '+10% per consecutive day', 'streak', 10, TRUE, 1, 50, TRUE),
+('weekly_hit', 'Weekly Target', 'Bonus for hitting all weekly targets', 'weekly_target', 50, FALSE, NULL, NULL, TRUE),
+('monthly_hit', 'Monthly Target', 'Bonus for hitting all monthly targets', 'monthly_target', 500, FALSE, NULL, NULL, TRUE),
+('first_of_day', 'First Logger', 'First rep to log activity each day', 'first_of_day', 5, FALSE, NULL, NULL, TRUE);
+```
+
+### point_adjustments
+
+Manual point corrections by admins (e.g., for errors or special bonuses).
+
+```sql
+CREATE TABLE point_adjustments (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    adjusted_by TEXT NOT NULL,
+    points INTEGER NOT NULL,
+    reason TEXT NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id),
+    FOREIGN KEY (adjusted_by) REFERENCES users(id)
+);
+```
+
+**Columns:**
+
+- `user_id` (TEXT): User receiving the adjustment
+- `adjusted_by` (TEXT): Admin who made the adjustment
+- `points` (INTEGER): Positive or negative point delta
+- `reason` (TEXT): Explanation for audit purposes
+
+## Authentication tables
+
+### refresh_tokens
+
+Stores hashed refresh tokens for JWT authentication.
+
+```sql
+CREATE TABLE refresh_tokens (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    token_hash TEXT NOT NULL,
+    expires_at DATETIME NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    revoked_at DATETIME,
+    FOREIGN KEY (user_id) REFERENCES users(id)
+);
+```
+
+**Columns:**
+
+- `token_hash` (TEXT): SHA-256 hash of the refresh token
+- `expires_at` (DATETIME): Token expiration (typically 7 days)
+- `revoked_at` (DATETIME): Set when token is invalidated (logout, refresh)
+
+**Indexes:**
+
+```sql
+CREATE INDEX idx_refresh_tokens_user ON refresh_tokens(user_id);
+CREATE INDEX idx_refresh_tokens_hash ON refresh_tokens(token_hash);
+```
+
+**Token rotation:**
+
+When a user refreshes their access token:
+1. Old refresh token is marked `revoked_at = CURRENT_TIMESTAMP`
+2. New refresh token is issued and stored
+3. User receives new access token + new refresh token
+
+## Audit and logging
+
+### audit_log
+
+Records all admin actions for security and compliance.
+
+```sql
+CREATE TABLE audit_log (
+    id TEXT PRIMARY KEY,
+    admin_id TEXT NOT NULL,
+    action TEXT NOT NULL,
+    entity_type TEXT,
+    entity_id TEXT,
+    old_value TEXT,
+    new_value TEXT,
+    ip_address TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (admin_id) REFERENCES users(id)
+);
+```
+
+**Columns:**
+
+- `admin_id` (TEXT): Admin who performed the action
+- `action` (TEXT): Action name (e.g., `'update_activity_type'`, `'deactivate_user'`)
+- `entity_type` (TEXT): Table name (e.g., `'users'`, `'activity_types'`)
+- `entity_id` (TEXT): Primary key of affected record
+- `old_value` (TEXT): JSON of previous values
+- `new_value` (TEXT): JSON of new values
+- `ip_address` (TEXT): IP address of admin
+
+**Indexes:**
+
+```sql
+CREATE INDEX idx_audit_log_admin ON audit_log(admin_id);
+CREATE INDEX idx_audit_log_created ON audit_log(created_at);
+```
+
+**Example entry:**
+
+```json
+{
+  "admin_id": "user-123",
+  "action": "update_activity_type",
+  "entity_type": "activity_types",
+  "entity_id": "linkedin_sent",
+  "old_value": "{\"points_per_unit\": 1}",
+  "new_value": "{\"points_per_unit\": 2}",
+  "ip_address": "203.0.113.45"
+}
+```
+
+## Extended tables (later migrations)
+
+The base schema above is from `0001_init.sql`. Subsequent migrations add tables for:
+
+- **Personal goals**: Custom goals set by individual users
+- **Badges**: Achievement system (earned by meeting milestones)
+- **Challenges**: Time-limited team competitions
+- **Guests**: Podcast guest management
+- **Leads**: Sales prospect tracking
+- **Kanban tasks**: Project management integration
+
+Refer to migrations `0004_personal_goals.sql`, `0005_badges.sql`, `0006_challenges.sql`, etc. for these schemas.
+
+## Database maintenance
+
+### Applying migrations
+
+Migrations are applied in numeric order:
+
+```bash
+# Local development
+wrangler d1 execute pulse_db --local --file=./migrations/0001_init.sql
+wrangler d1 execute pulse_db --local --file=./migrations/0002_seed_user.sql
+# ... continue for each migration
+
+# Production
+wrangler d1 execute pulse_db --file=./migrations/0001_init.sql
+```
+
+### Backup strategy
+
+Cloudflare D1 automatically maintains backups. You can export the database:
+
+```bash
+wrangler d1 backup pulse_db --output=backup.sql
+```
+
+### Query optimization
+
+All foreign keys and date columns are indexed. When writing queries:
+
+- **Use indexed columns in WHERE clauses**: `WHERE user_id = ?` (indexed) is fast
+- **Avoid functions on indexed columns**: `WHERE DATE(created_at) = ?` (slow) vs `WHERE date = ?` (fast)
+- **Use cached summaries**: Query `daily_summaries` instead of aggregating `activities`
+
+## Data types reference
+
+- **TEXT**: Strings, UUIDs, dates (YYYY-MM-DD)
+- **INTEGER**: Whole numbers (points, quantities, counts)
+- **REAL**: Floating point (bonus percentages)
+- **BOOLEAN**: Stored as INTEGER (0 = false, 1 = true)
+- **DATETIME**: ISO 8601 strings (e.g., `'2026-03-01T10:30:00Z'`)
+
+## Related topics
+
+- [Architecture](/development/architecture) - How the database fits in the system
+- [Tech stack](/development/tech-stack) - Cloudflare D1 details
+- [Project structure](/development/project-structure) - Migration files location
